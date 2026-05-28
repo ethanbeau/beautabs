@@ -219,13 +219,6 @@ chrome.tabs.onRemoved.addListener(async (tabId, removeInfo) => {
             if (newTab && newTab.id) {
               // Track the newly created tab as pinned
               await saveActivePinnedTab(newTab.id, baselineUrl);
-
-              // Try to immediately discard to keep background footprint zero
-              try {
-                await chrome.tabs.discard(newTab.id);
-              } catch {
-                // Discarding immediately can fail if page hasn't initialized yet.
-              }
             }
           },
         );
