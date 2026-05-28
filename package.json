@@ -1,0 +1,19 @@
+{
+  "name": "tab-stasis",
+  "version": "1.0.0",
+  "description": "Chrome Extension to hibernate inactive tabs and protect pinned workspaces",
+  "type": "module",
+  "scripts": {
+    "build": "node build.js",
+    "test": "vitest run",
+    "lint": "npx oxlint src",
+    "format": "oxfmt --write src"
+  },
+  "devDependencies": {
+    "@types/chrome": "^0.0.268",
+    "esbuild": "^0.21.4",
+    "oxfmt": "^0.52.0",
+    "typescript": "^5.4.5",
+    "vitest": "^1.6.0"
+  }
+}
