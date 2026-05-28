@@ -1,4 +1,5 @@
 :root {
+  color-scheme: light dark;
   /* Light mode default */
   --bg-primary: hsl(0, 0%, 97%);
   --bg-secondary: hsl(0, 0%, 100%);
