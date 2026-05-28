@@ -54,7 +54,7 @@ async function initializeAllTabs() {
       }
     }
   } catch (error) {
-    console.error("Error during TabStasis initialization:", error);
+    console.error("Error during Tab Stasis initialization:", error);
   }
 }
 
@@ -179,11 +179,11 @@ chrome.alarms.onAlarm.addListener(async (alarm) => {
     const tab = await chrome.tabs.get(tabId);
     if (!tab.active && !tab.audible && !tab.discarded) {
       await chrome.tabs.discard(tabId);
-      console.log(`TabStasis: Discarded inactive tab ${tabId} (${tab.url})`);
+      console.log(`Tab Stasis: Discarded inactive tab ${tabId} (${tab.url})`);
     }
   } catch (error) {
     console.log(
-      `TabStasis: Tried to process alarm for tab ${tabId} but tab was unavailable:`,
+      `Tab Stasis: Tried to process alarm for tab ${tabId} but tab was unavailable:`,
       error,
     );
   }

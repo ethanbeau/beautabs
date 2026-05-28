@@ -1,6 +1,6 @@
 {
   "manifest_version": 3,
-  "name": "TabStasis",
+  "name": "Tab Stasis",
   "version": "1.0.0",
   "description": "Auto-hibernate inactive tabs and safeguard pinned tabs as workspace baselines.",
   "permissions": ["tabs", "storage", "alarms"],

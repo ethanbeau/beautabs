@@ -1,6 +1,6 @@
-# TabStasis ⏳
+# Tab Stasis ⏳
 
-TabStasis manages browser memory and protects pinned workspaces in Google Chrome. The extension discards inactive tabs using `chrome.tabs.discard` based on your idle timeout settings. It also tracks pinned tabs and recreates them if you close them.
+Tab Stasis manages browser memory and protects pinned workspaces in Google Chrome. The extension discards inactive tabs using `chrome.tabs.discard` based on your idle timeout settings. It also tracks pinned tabs and recreates them if you close them.
 
 ## Features
 

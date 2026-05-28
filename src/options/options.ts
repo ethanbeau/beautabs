@@ -2,6 +2,8 @@ import { getSettings, saveSettings } from "../storage";
 
 // State variables
 let currentPinnedBaselines: string[] = [];
+let originalTimeout: number = 30;
+let originalBaselines: string[] = [];
 
 // DOM Elements
 const timeoutInput = document.getElementById("timeout-input") as HTMLInputElement;
@@ -21,12 +23,30 @@ function showStatus(text: string, type: "success" | "error") {
   }, 3000);
 }
 
+// Compare two string arrays
+function arraysEqual(a: string[], b: string[]): boolean {
+  if (a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i++) {
+    if (a[i] !== b[i]) return false;
+  }
+  return true;
+}
+
+// Check if current configurations differ from the saved settings
+function checkIfChanged() {
+  const currentTimeout = parseInt(timeoutInput.value, 10);
+  const hasChanged =
+    currentTimeout !== originalTimeout || !arraysEqual(currentPinnedBaselines, originalBaselines);
+  saveBtn.disabled = !hasChanged;
+}
+
 // Render the list of baseline URLs
 function renderBaselines() {
   baselinesList.innerHTML = "";
 
   if (currentPinnedBaselines.length === 0) {
     noBaselinesEl.style.display = "block";
+    checkIfChanged();
     return;
   }
 
@@ -47,21 +67,32 @@ function renderBaselines() {
     deleteBtn.addEventListener("click", () => {
       currentPinnedBaselines.splice(index, 1);
       renderBaselines();
+      checkIfChanged();
     });
 
     li.appendChild(span);
     li.appendChild(deleteBtn);
     baselinesList.appendChild(li);
   });
+
+  checkIfChanged();
 }
 
 // Load current configuration
 async function loadConfig() {
   try {
     const settings = await getSettings();
-    timeoutInput.value = settings.hibernationTimeout.toString();
-    currentPinnedBaselines = [...settings.pinnedBaselines];
+    originalTimeout = settings.hibernationTimeout;
+    originalBaselines = [...settings.pinnedBaselines];
+
+    timeoutInput.value = originalTimeout.toString();
+    currentPinnedBaselines = [...originalBaselines];
+
     renderBaselines();
+    checkIfChanged();
+
+    // Initial Add button state
+    addBaselineBtn.disabled = !newBaselineInput.value.trim();
   } catch (error) {
     console.error("Failed to load settings", error);
     showStatus("Failed to load configurations.", "error");
@@ -84,7 +115,9 @@ function addBaseline() {
 
     currentPinnedBaselines.push(urlValue);
     newBaselineInput.value = "";
+    addBaselineBtn.disabled = true;
     renderBaselines();
+    checkIfChanged();
   } catch {
     showStatus("Please enter a valid absolute URL (e.g. https://google.com).", "error");
   }
@@ -104,6 +137,12 @@ async function saveConfig() {
       hibernationTimeout: timeoutValue,
       pinnedBaselines: currentPinnedBaselines,
     });
+
+    // Update originals to prevent unsaved changes state after save
+    originalTimeout = timeoutValue;
+    originalBaselines = [...currentPinnedBaselines];
+
+    checkIfChanged();
     showStatus("Configurations saved successfully!", "success");
   } catch (error) {
     console.error("Failed to save configurations", error);
@@ -113,10 +152,19 @@ async function saveConfig() {
 
 // Event Listeners
 document.addEventListener("DOMContentLoaded", loadConfig);
+
+timeoutInput.addEventListener("input", checkIfChanged);
+
+newBaselineInput.addEventListener("input", () => {
+  addBaselineBtn.disabled = !newBaselineInput.value.trim();
+});
+
 addBaselineBtn.addEventListener("click", addBaseline);
+
 newBaselineInput.addEventListener("keypress", (e) => {
   if (e.key === "Enter") {
     addBaseline();
   }
 });
+
 saveBtn.addEventListener("click", saveConfig);
