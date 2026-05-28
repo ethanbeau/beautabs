@@ -36,6 +36,7 @@ async function build() {
     await copyFile('src/manifest.json', 'dist/manifest.json');
     await copyFile('src/options/options.html', 'dist/options/options.html');
     await copyFile('src/options/options.css', 'dist/options/options.css');
+    await copyFile('src/icons/icon.png', 'dist/icons/icon.png');
   };
 
   if (isWatch) {
