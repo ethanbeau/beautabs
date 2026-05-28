@@ -12,7 +12,7 @@ export const DEFAULT_SETTINGS: Settings = {
   pinnedBaselines: [],
   exceptionsList: [],
   exemptAudible: true,
-  exemptPinned: true,
+  exemptPinned: false,
   exemptActiveOnlyFocused: false,
 };
 

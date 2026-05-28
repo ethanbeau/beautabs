@@ -91,7 +91,7 @@ describe("Storage Module", () => {
     expect(settings.pinnedBaselines).toEqual([]);
     expect(settings.exceptionsList).toEqual([]);
     expect(settings.exemptAudible).toBe(true);
-    expect(settings.exemptPinned).toBe(true);
+    expect(settings.exemptPinned).toBe(false);
     expect(settings.exemptActiveOnlyFocused).toBe(false);
 
     await saveSettings({ exceptionsList: ["netflix.com"], exemptAudible: false });
@@ -99,7 +99,7 @@ describe("Storage Module", () => {
     expect(settings.hibernationTimeout).toBe(60);
     expect(settings.exceptionsList).toEqual(["netflix.com"]);
     expect(settings.exemptAudible).toBe(false);
-    expect(settings.exemptPinned).toBe(true);
+    expect(settings.exemptPinned).toBe(false);
   });
 
   it("should handle active pinned tabs mapping", async () => {

@@ -180,9 +180,9 @@ input[type="url"]:focus {
 .btn-accent {
   background-color: var(--accent-color);
   color: hsl(0, 0%, 100%);
-  border: none;
+  border: 1px solid var(--accent-color);
   border-radius: var(--radius-sm);
-  padding: 10px 18px;
+  padding: 9px 17px;
   font-family: inherit;
   font-size: 0.9rem;
   font-weight: 600;
@@ -207,7 +207,7 @@ input[type="url"]:focus {
 .btn-accent:disabled {
   background-color: var(--bg-tertiary);
   color: var(--text-secondary);
-  border: 1px solid var(--border-color);
+  border-color: var(--border-color);
   cursor: not-allowed;
   opacity: 0.55;
   transform: none;
@@ -296,6 +296,11 @@ input[type="url"]:focus {
   font-weight: 500;
   transition: var(--transition-smooth);
   opacity: 0;
+  min-height: 20px;
+  display: flex;
+  align-items: center;
+  border-left: 3px solid transparent;
+  padding-left: 8px;
 }
 
 .status-message.show {
@@ -304,14 +309,12 @@ input[type="url"]:focus {
 
 .status-message.success {
   color: var(--text-primary);
-  border-left: 3px solid var(--accent-color);
-  padding-left: 8px;
+  border-left-color: var(--accent-color);
 }
 
 .status-message.error {
   color: var(--text-secondary);
-  border-left: 3px solid var(--border-color);
-  padding-left: 8px;
+  border-left-color: var(--border-color);
 }
 
 .checkbox-group {
