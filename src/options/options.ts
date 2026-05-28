@@ -4,6 +4,10 @@ import { getSettings, saveSettings } from "../storage";
 let currentPinnedBaselines: string[] = [];
 let originalTimeout: number = 30;
 let originalBaselines: string[] = [];
+let originalExceptions: string[] = [];
+let originalExemptAudible: boolean = true;
+let originalExemptPinned: boolean = true;
+let originalExemptActiveFocused: boolean = false;
 
 // DOM Elements
 const timeoutInput = document.getElementById("timeout-input") as HTMLInputElement;
@@ -13,6 +17,13 @@ const baselinesList = document.getElementById("baselines-list") as HTMLUListElem
 const noBaselinesEl = document.getElementById("no-baselines") as HTMLDivElement;
 const saveBtn = document.getElementById("save-btn") as HTMLButtonElement;
 const statusMessage = document.getElementById("status-message") as HTMLDivElement;
+
+const exemptAudibleInput = document.getElementById("exempt-audible-input") as HTMLInputElement;
+const exemptPinnedInput = document.getElementById("exempt-pinned-input") as HTMLInputElement;
+const exemptActiveFocusedInput = document.getElementById(
+  "exempt-active-focused-input",
+) as HTMLInputElement;
+const exceptionsInput = document.getElementById("exceptions-input") as HTMLTextAreaElement;
 
 // Helper to show status message
 function showStatus(text: string, type: "success" | "error") {
@@ -32,11 +43,30 @@ function arraysEqual(a: string[], b: string[]): boolean {
   return true;
 }
 
+// Parse text area lines to clean array
+function getExceptionsFromInput(): string[] {
+  return exceptionsInput.value
+    .split("\n")
+    .map((line) => line.trim())
+    .filter((line) => line !== "");
+}
+
 // Check if current configurations differ from the saved settings
 function checkIfChanged() {
   const currentTimeout = parseInt(timeoutInput.value, 10);
+  const currentExemptAudible = exemptAudibleInput.checked;
+  const currentExemptPinned = exemptPinnedInput.checked;
+  const currentExemptActiveFocused = exemptActiveFocusedInput.checked;
+  const currentExceptions = getExceptionsFromInput();
+
   const hasChanged =
-    currentTimeout !== originalTimeout || !arraysEqual(currentPinnedBaselines, originalBaselines);
+    currentTimeout !== originalTimeout ||
+    currentExemptAudible !== originalExemptAudible ||
+    currentExemptPinned !== originalExemptPinned ||
+    currentExemptActiveFocused !== originalExemptActiveFocused ||
+    !arraysEqual(currentPinnedBaselines, originalBaselines) ||
+    !arraysEqual(currentExceptions, originalExceptions);
+
   saveBtn.disabled = !hasChanged;
 }
 
@@ -84,8 +114,17 @@ async function loadConfig() {
     const settings = await getSettings();
     originalTimeout = settings.hibernationTimeout;
     originalBaselines = [...settings.pinnedBaselines];
+    originalExceptions = [...settings.exceptionsList];
+    originalExemptAudible = settings.exemptAudible;
+    originalExemptPinned = settings.exemptPinned;
+    originalExemptActiveFocused = settings.exemptActiveOnlyFocused;
 
     timeoutInput.value = originalTimeout.toString();
+    exemptAudibleInput.checked = originalExemptAudible;
+    exemptPinnedInput.checked = originalExemptPinned;
+    exemptActiveFocusedInput.checked = originalExemptActiveFocused;
+    exceptionsInput.value = originalExceptions.join("\n");
+
     currentPinnedBaselines = [...originalBaselines];
 
     renderBaselines();
@@ -132,15 +171,28 @@ async function saveConfig() {
     return;
   }
 
+  const exceptionsList = getExceptionsFromInput();
+  const exemptAudible = exemptAudibleInput.checked;
+  const exemptPinned = exemptPinnedInput.checked;
+  const exemptActiveOnlyFocused = exemptActiveFocusedInput.checked;
+
   try {
     await saveSettings({
       hibernationTimeout: timeoutValue,
       pinnedBaselines: currentPinnedBaselines,
+      exceptionsList,
+      exemptAudible,
+      exemptPinned,
+      exemptActiveOnlyFocused,
     });
 
     // Update originals to prevent unsaved changes state after save
     originalTimeout = timeoutValue;
     originalBaselines = [...currentPinnedBaselines];
+    originalExceptions = [...exceptionsList];
+    originalExemptAudible = exemptAudible;
+    originalExemptPinned = exemptPinned;
+    originalExemptActiveFocused = exemptActiveOnlyFocused;
 
     checkIfChanged();
     showStatus("Configurations saved successfully!", "success");
@@ -154,6 +206,10 @@ async function saveConfig() {
 document.addEventListener("DOMContentLoaded", loadConfig);
 
 timeoutInput.addEventListener("input", checkIfChanged);
+exceptionsInput.addEventListener("input", checkIfChanged);
+exemptAudibleInput.addEventListener("change", checkIfChanged);
+exemptPinnedInput.addEventListener("change", checkIfChanged);
+exemptActiveFocusedInput.addEventListener("change", checkIfChanged);
 
 newBaselineInput.addEventListener("input", () => {
   addBaselineBtn.disabled = !newBaselineInput.value.trim();

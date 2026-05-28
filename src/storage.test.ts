@@ -69,11 +69,19 @@ describe("Storage Module", () => {
     await saveSettings({
       hibernationTimeout: 45,
       pinnedBaselines: ["https://github.com"],
+      exceptionsList: ["slack.com", "spotify.com"],
+      exemptAudible: false,
+      exemptPinned: false,
+      exemptActiveOnlyFocused: true,
     });
 
     const settings = await getSettings();
     expect(settings.hibernationTimeout).toBe(45);
     expect(settings.pinnedBaselines).toEqual(["https://github.com"]);
+    expect(settings.exceptionsList).toEqual(["slack.com", "spotify.com"]);
+    expect(settings.exemptAudible).toBe(false);
+    expect(settings.exemptPinned).toBe(false);
+    expect(settings.exemptActiveOnlyFocused).toBe(true);
   });
 
   it("should patch partial settings correctly", async () => {
@@ -81,11 +89,17 @@ describe("Storage Module", () => {
     let settings = await getSettings();
     expect(settings.hibernationTimeout).toBe(60);
     expect(settings.pinnedBaselines).toEqual([]);
+    expect(settings.exceptionsList).toEqual([]);
+    expect(settings.exemptAudible).toBe(true);
+    expect(settings.exemptPinned).toBe(true);
+    expect(settings.exemptActiveOnlyFocused).toBe(false);
 
-    await saveSettings({ pinnedBaselines: ["https://news.ycombinator.com"] });
+    await saveSettings({ exceptionsList: ["netflix.com"], exemptAudible: false });
     settings = await getSettings();
     expect(settings.hibernationTimeout).toBe(60);
-    expect(settings.pinnedBaselines).toEqual(["https://news.ycombinator.com"]);
+    expect(settings.exceptionsList).toEqual(["netflix.com"]);
+    expect(settings.exemptAudible).toBe(false);
+    expect(settings.exemptPinned).toBe(true);
   });
 
   it("should handle active pinned tabs mapping", async () => {

@@ -21,6 +21,83 @@ function getTabIdFromAlarmName(name: string): number | null {
 }
 
 /**
+ * Determine if a tab is exempt from hibernation based on user configurations.
+ */
+async function isTabExempt(tab: chrome.tabs.Tab): Promise<boolean> {
+  if (tab.id === undefined) return true;
+
+  const settings = await getSettings();
+
+  // 1. Handle active tab exemption rules
+  if (tab.active) {
+    if (settings.exemptActiveOnlyFocused) {
+      try {
+        const lastFocused = await chrome.windows.getLastFocused();
+        // Spared only if it's the active tab in the currently focused window
+        return tab.windowId === lastFocused.id && lastFocused.focused === true;
+      } catch {
+        return false;
+      }
+    }
+    // Default: active tab of any window is spared
+    return true;
+  }
+
+  // 2. Audible check
+  if (tab.audible && settings.exemptAudible) {
+    return true;
+  }
+
+  // 3. Pinned check
+  if (tab.pinned && settings.exemptPinned) {
+    return true;
+  }
+
+  // 4. Exceptions Whitelist check
+  if (tab.url) {
+    try {
+      const urlObj = new URL(tab.url);
+      const host = urlObj.hostname.toLowerCase();
+
+      const matched = settings.exceptionsList.some((domain) => {
+        const cleanDomain = domain.trim().toLowerCase();
+        if (!cleanDomain) return false;
+        return host === cleanDomain || host.endsWith("." + cleanDomain);
+      });
+
+      if (matched) {
+        return true;
+      }
+    } catch {
+      // Ignore URL parsing errors for non-web schemes
+    }
+  }
+
+  return false;
+}
+
+/**
+ * Update the idle alarm for a tab based on current exemption status.
+ */
+async function updateTabAlarm(tab: chrome.tabs.Tab) {
+  if (tab.id === undefined) return;
+
+  try {
+    const exempt = await isTabExempt(tab);
+    if (exempt || tab.discarded) {
+      await chrome.alarms.clear(getAlarmName(tab.id));
+    } else {
+      const settings = await getSettings();
+      await chrome.alarms.create(getAlarmName(tab.id), {
+        delayInMinutes: settings.hibernationTimeout,
+      });
+    }
+  } catch (error) {
+    console.error(`Error updating alarm for tab ${tab.id}:`, error);
+  }
+}
+
+/**
  * Scan all browser tabs to sync active pinned tabs and schedule alarms for inactive ones.
  */
 async function initializeAllTabs() {
@@ -44,40 +121,31 @@ async function initializeAllTabs() {
         }
       }
 
-      // Schedule alarms for inactive, non-audible, non-discarded tabs
-      if (!tab.active && !tab.audible && !tab.discarded) {
-        await chrome.alarms.create(getAlarmName(tab.id), {
-          delayInMinutes: settings.hibernationTimeout,
-        });
-      } else {
-        await chrome.alarms.clear(getAlarmName(tab.id));
-      }
+      await updateTabAlarm(tab);
     }
   } catch (error) {
     console.error("Error during Tab Stasis initialization:", error);
   }
 }
 
-// Tab activated listener
-chrome.tabs.onActivated.addListener(async (activeInfo) => {
+// Window focus changed listener
+chrome.windows.onFocusChanged.addListener(async () => {
   try {
-    // Clear the alarm for the newly activated tab
-    await chrome.alarms.clear(getAlarmName(activeInfo.tabId));
+    const tabs = await chrome.tabs.query({});
+    for (const tab of tabs) {
+      await updateTabAlarm(tab);
+    }
+  } catch (error) {
+    console.error("Error in onFocusChanged listener:", error);
+  }
+});
 
-    // Find all other tabs in this window and ensure they have alarms
-    const windowTabs = await chrome.tabs.query({ windowId: activeInfo.windowId });
-    const settings = await getSettings();
-
-    for (const tab of windowTabs) {
-      if (tab.id === undefined) continue;
-
-      if (tab.id !== activeInfo.tabId) {
-        if (!tab.active && !tab.audible && !tab.discarded) {
-          await chrome.alarms.create(getAlarmName(tab.id), {
-            delayInMinutes: settings.hibernationTimeout,
-          });
-        }
-      }
+// Tab activated listener
+chrome.tabs.onActivated.addListener(async () => {
+  try {
+    const tabs = await chrome.tabs.query({});
+    for (const tab of tabs) {
+      await updateTabAlarm(tab);
     }
   } catch (error) {
     console.error("Error in onActivated listener:", error);
@@ -112,14 +180,7 @@ chrome.tabs.onUpdated.addListener(async (tabId, changeInfo, tab) => {
       changeInfo.status === "complete" ||
       changeInfo.pinned !== undefined
     ) {
-      if (tab.active || tab.audible || tab.discarded) {
-        await chrome.alarms.clear(getAlarmName(tabId));
-      } else {
-        const settings = await getSettings();
-        await chrome.alarms.create(getAlarmName(tabId), {
-          delayInMinutes: settings.hibernationTimeout,
-        });
-      }
+      await updateTabAlarm(tab);
     }
   } catch (error) {
     console.error("Error in onUpdated listener:", error);
@@ -177,7 +238,8 @@ chrome.alarms.onAlarm.addListener(async (alarm) => {
 
   try {
     const tab = await chrome.tabs.get(tabId);
-    if (!tab.active && !tab.audible && !tab.discarded) {
+    const exempt = await isTabExempt(tab);
+    if (!exempt && !tab.discarded) {
       await chrome.tabs.discard(tabId);
       console.log(`Tab Stasis: Discarded inactive tab ${tabId} (${tab.url})`);
     }

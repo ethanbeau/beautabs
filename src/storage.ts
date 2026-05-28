@@ -1,11 +1,19 @@
 export interface Settings {
   hibernationTimeout: number; // in minutes
   pinnedBaselines: string[]; // list of pinned baseline URLs
+  exceptionsList: string[]; // list of domains that should not hibernate
+  exemptAudible: boolean; // whether tabs playing audio are exempt
+  exemptPinned: boolean; // whether pinned tabs are exempt from hibernation
+  exemptActiveOnlyFocused: boolean; // if true, only active tab of focused window is exempt
 }
 
 export const DEFAULT_SETTINGS: Settings = {
   hibernationTimeout: 30,
   pinnedBaselines: [],
+  exceptionsList: [],
+  exemptAudible: true,
+  exemptPinned: true,
+  exemptActiveOnlyFocused: false,
 };
 
 const STORAGE_KEYS = {
@@ -42,6 +50,21 @@ export async function getSettings(): Promise<Settings> {
           pinnedBaselines: Array.isArray(saved.pinnedBaselines)
             ? saved.pinnedBaselines
             : DEFAULT_SETTINGS.pinnedBaselines,
+          exceptionsList: Array.isArray(saved.exceptionsList)
+            ? saved.exceptionsList
+            : DEFAULT_SETTINGS.exceptionsList,
+          exemptAudible:
+            typeof saved.exemptAudible === "boolean"
+              ? saved.exemptAudible
+              : DEFAULT_SETTINGS.exemptAudible,
+          exemptPinned:
+            typeof saved.exemptPinned === "boolean"
+              ? saved.exemptPinned
+              : DEFAULT_SETTINGS.exemptPinned,
+          exemptActiveOnlyFocused:
+            typeof saved.exemptActiveOnlyFocused === "boolean"
+              ? saved.exemptActiveOnlyFocused
+              : DEFAULT_SETTINGS.exemptActiveOnlyFocused,
         });
       } else {
         resolve(DEFAULT_SETTINGS);
@@ -66,6 +89,17 @@ export async function saveSettings(settings: Partial<Settings>): Promise<void> {
     pinnedBaselines: Array.isArray(settings.pinnedBaselines)
       ? settings.pinnedBaselines
       : current.pinnedBaselines,
+    exceptionsList: Array.isArray(settings.exceptionsList)
+      ? settings.exceptionsList
+      : current.exceptionsList,
+    exemptAudible:
+      typeof settings.exemptAudible === "boolean" ? settings.exemptAudible : current.exemptAudible,
+    exemptPinned:
+      typeof settings.exemptPinned === "boolean" ? settings.exemptPinned : current.exemptPinned,
+    exemptActiveOnlyFocused:
+      typeof settings.exemptActiveOnlyFocused === "boolean"
+        ? settings.exemptActiveOnlyFocused
+        : current.exemptActiveOnlyFocused,
   };
 
   return new Promise((resolve) => {

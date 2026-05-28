@@ -1,60 +1,101 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Tab Stasis Settings</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="options.css">
-</head>
-<body>
-  <div class="settings-container">
-    <header class="settings-header">
-      <h1>Tab Stasis Settings</h1>
-    </header>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Tab Stasis Settings</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="options.css" />
+  </head>
+  <body>
+    <div class="settings-container">
+      <header class="settings-header">
+        <h1>Tab Stasis Settings</h1>
+      </header>
 
-    <main class="settings-main">
-      <!-- Timeout Setting -->
-      <div class="setting-row">
-        <div class="setting-label">
-          <h2>Inactivity Timeout</h2>
-          <p>Minutes before inactive tabs hibernate</p>
-        </div>
-        <div class="setting-input-wrapper">
-          <input type="number" id="timeout-input" min="1" max="1440" placeholder="30">
-          <span class="unit">min</span>
-        </div>
-      </div>
-
-      <!-- Pinned Baselines Setting -->
-      <div class="setting-section">
-        <div class="section-label">
-          <h2>Pinned Baselines</h2>
-          <p>Closed pinned tabs restore to these baseline URLs</p>
-        </div>
-        
-        <div class="add-baseline-form">
-          <input type="url" id="new-baseline-input" placeholder="https://example.com">
-          <button type="button" id="add-baseline-btn" class="btn-accent">Add</button>
-        </div>
-        
-        <div class="baselines-list-wrapper">
-          <ul id="baselines-list" class="baselines-list"></ul>
-          <div id="no-baselines" class="empty-state">
-            <p>No pinned baseline URLs registered.</p>
+      <main class="settings-main">
+        <!-- Timeout Setting -->
+        <div class="setting-row">
+          <div class="setting-label">
+            <h2>Inactivity Timeout</h2>
+            <p>Minutes before inactive tabs hibernate</p>
+          </div>
+          <div class="setting-input-wrapper">
+            <input type="number" id="timeout-input" min="1" max="1440" placeholder="30" />
+            <span class="unit">min</span>
           </div>
         </div>
-      </div>
-    </main>
 
-    <footer class="settings-footer">
-      <div id="status-message" class="status-message"></div>
-      <button id="save-btn" class="btn-accent">Save Settings</button>
-    </footer>
-  </div>
+        <!-- Pinned Baselines Setting -->
+        <div class="setting-section">
+          <div class="section-label">
+            <h2>Pinned Baselines</h2>
+            <p>Closed pinned tabs restore to these baseline URLs</p>
+          </div>
 
-  <script src="options.js" type="module"></script>
-</body>
+          <div class="add-baseline-form">
+            <input type="url" id="new-baseline-input" placeholder="https://example.com" />
+            <button type="button" id="add-baseline-btn" class="btn-accent">Add</button>
+          </div>
+
+          <div class="baselines-list-wrapper">
+            <ul id="baselines-list" class="baselines-list"></ul>
+            <div id="no-baselines" class="empty-state">
+              <p>No pinned baseline URLs registered.</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Exemptions Setting -->
+        <div class="setting-section">
+          <div class="section-label">
+            <h2>Exemptions</h2>
+            <p>Exclude matching tabs from hibernation</p>
+          </div>
+
+          <div class="checkbox-group">
+            <label class="checkbox-label">
+              <input type="checkbox" id="exempt-audible-input" />
+              <span>Exempt tabs playing audio</span>
+            </label>
+
+            <label class="checkbox-label">
+              <input type="checkbox" id="exempt-pinned-input" />
+              <span>Exempt pinned tabs from hibernation</span>
+            </label>
+
+            <label class="checkbox-label">
+              <input type="checkbox" id="exempt-active-focused-input" />
+              <span>Only exempt active tab in the focused window</span>
+            </label>
+          </div>
+        </div>
+
+        <!-- Whitelist Settings Group -->
+        <div class="setting-section">
+          <div class="section-label">
+            <h2>Exceptions List</h2>
+            <p>Do not hibernate tabs on these domains (one domain per line)</p>
+          </div>
+          <textarea
+            id="exceptions-input"
+            rows="4"
+            placeholder="example.com&#10;github.com"
+          ></textarea>
+        </div>
+      </main>
+
+      <footer class="settings-footer">
+        <div id="status-message" class="status-message"></div>
+        <button id="save-btn" class="btn-accent">Save Settings</button>
+      </footer>
+    </div>
+
+    <script src="options.js" type="module"></script>
+  </body>
 </html>
