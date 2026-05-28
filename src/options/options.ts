@@ -1,4 +1,4 @@
-import { getSettings, saveSettings } from "../storage";
+import { getSettings, saveSettings, DEFAULT_SETTINGS } from "../storage";
 
 // State variables
 let currentPinnedBaselines: string[] = [];
@@ -6,7 +6,7 @@ let originalTimeout: number = 30;
 let originalBaselines: string[] = [];
 let originalExceptions: string[] = [];
 let originalExemptAudible: boolean = true;
-let originalExemptPinned: boolean = true;
+let originalExemptPinned: boolean = false;
 let originalExemptActiveFocused: boolean = false;
 
 // DOM Elements
@@ -16,6 +16,7 @@ const addBaselineBtn = document.getElementById("add-baseline-btn") as HTMLButton
 const baselinesList = document.getElementById("baselines-list") as HTMLUListElement;
 const noBaselinesEl = document.getElementById("no-baselines") as HTMLDivElement;
 const saveBtn = document.getElementById("save-btn") as HTMLButtonElement;
+const restoreBtn = document.getElementById("restore-btn") as HTMLButtonElement;
 const statusMessage = document.getElementById("status-message") as HTMLDivElement;
 
 const exemptAudibleInput = document.getElementById("exempt-audible-input") as HTMLInputElement;
@@ -202,6 +203,23 @@ async function saveConfig() {
   }
 }
 
+// Restore default configurations
+async function restoreDefaults() {
+  const confirmed = confirm(
+    "Reset all settings to default values? This will overwrite your current configurations.",
+  );
+  if (!confirmed) return;
+
+  try {
+    await saveSettings(DEFAULT_SETTINGS);
+    showStatus("Settings reset to defaults.", "success");
+    await loadConfig();
+  } catch (error) {
+    console.error("Failed to reset settings", error);
+    showStatus("Error resetting settings.", "error");
+  }
+}
+
 // Event Listeners
 document.addEventListener("DOMContentLoaded", loadConfig);
 
@@ -224,3 +242,4 @@ newBaselineInput.addEventListener("keypress", (e) => {
 });
 
 saveBtn.addEventListener("click", saveConfig);
+restoreBtn.addEventListener("click", restoreDefaults);
