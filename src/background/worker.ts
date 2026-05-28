@@ -4,9 +4,12 @@ import {
   getActivePinnedTabs,
   saveActivePinnedTab,
   removeActivePinnedTab,
+  DEFAULT_SETTINGS,
+  type Settings,
 } from "../storage";
 
 const ALARM_PREFIX = "tabstasis-idle-";
+let cachedSettings: Settings = DEFAULT_SETTINGS;
 
 function getAlarmName(tabId: number): string {
   return `${ALARM_PREFIX}${tabId}`;
@@ -21,56 +24,52 @@ function getTabIdFromAlarmName(name: string): number | null {
 }
 
 /**
+ * Checks if a hostname matches any entry in the exceptions list.
+ */
+function isHostExempt(url: string, exceptionsList: string[]): boolean {
+  try {
+    const urlObj = new URL(url);
+    const host = urlObj.hostname.toLowerCase();
+
+    return exceptionsList.some((domain) => {
+      const cleanDomain = domain.trim().toLowerCase();
+      if (!cleanDomain) return false;
+      return host === cleanDomain || host.endsWith("." + cleanDomain);
+    });
+  } catch {
+    return false;
+  }
+}
+
+/**
  * Determine if a tab is exempt from hibernation based on user configurations.
  */
-async function isTabExempt(tab: chrome.tabs.Tab): Promise<boolean> {
+async function isTabExempt(tab: chrome.tabs.Tab, lastFocusedWindowId?: number): Promise<boolean> {
   if (tab.id === undefined) return true;
-
-  const settings = await getSettings();
 
   // 1. Handle active tab exemption rules
   if (tab.active) {
-    if (settings.exemptActiveOnlyFocused) {
-      try {
-        const lastFocused = await chrome.windows.getLastFocused();
-        // Spared only if it's the active tab in the currently focused window
-        return tab.windowId === lastFocused.id && lastFocused.focused === true;
-      } catch {
-        return false;
-      }
+    if (cachedSettings.exemptActiveOnlyFocused) {
+      // If we don't have the last focused window ID, fetch it (fallback)
+      const focusedId = lastFocusedWindowId ?? (await chrome.windows.getLastFocused()).id;
+      return tab.windowId === focusedId;
     }
-    // Default: active tab of any window is spared
     return true;
   }
 
   // 2. Audible check
-  if (tab.audible && settings.exemptAudible) {
+  if (tab.audible && cachedSettings.exemptAudible) {
     return true;
   }
 
   // 3. Pinned check
-  if (tab.pinned && settings.exemptPinned) {
+  if (tab.pinned && cachedSettings.exemptPinned) {
     return true;
   }
 
   // 4. Exceptions Whitelist check
-  if (tab.url) {
-    try {
-      const urlObj = new URL(tab.url);
-      const host = urlObj.hostname.toLowerCase();
-
-      const matched = settings.exceptionsList.some((domain) => {
-        const cleanDomain = domain.trim().toLowerCase();
-        if (!cleanDomain) return false;
-        return host === cleanDomain || host.endsWith("." + cleanDomain);
-      });
-
-      if (matched) {
-        return true;
-      }
-    } catch {
-      // Ignore URL parsing errors for non-web schemes
-    }
+  if (tab.url && isHostExempt(tab.url, cachedSettings.exceptionsList)) {
+    return true;
   }
 
   return false;
@@ -79,17 +78,16 @@ async function isTabExempt(tab: chrome.tabs.Tab): Promise<boolean> {
 /**
  * Update the idle alarm for a tab based on current exemption status.
  */
-async function updateTabAlarm(tab: chrome.tabs.Tab) {
+async function updateTabAlarm(tab: chrome.tabs.Tab, lastFocusedWindowId?: number) {
   if (tab.id === undefined) return;
 
   try {
-    const exempt = await isTabExempt(tab);
+    const exempt = await isTabExempt(tab, lastFocusedWindowId);
     if (exempt || tab.discarded) {
       await chrome.alarms.clear(getAlarmName(tab.id));
     } else {
-      const settings = await getSettings();
       await chrome.alarms.create(getAlarmName(tab.id), {
-        delayInMinutes: settings.hibernationTimeout,
+        delayInMinutes: cachedSettings.hibernationTimeout,
       });
     }
   } catch (error) {
@@ -98,12 +96,30 @@ async function updateTabAlarm(tab: chrome.tabs.Tab) {
 }
 
 /**
+ * Batch update alarms for all tabs, minimizing window API calls.
+ */
+async function updateAllTabAlarms() {
+  try {
+    const tabs = await chrome.tabs.query({});
+    const lastFocused = await chrome.windows.getLastFocused();
+    for (const tab of tabs) {
+      await updateTabAlarm(tab, lastFocused.id);
+    }
+  } catch (error) {
+    console.error("Error updating all tab alarms:", error);
+  }
+}
+
+/**
  * Scan all browser tabs to sync active pinned tabs and schedule alarms for inactive ones.
  */
 async function initializeAllTabs() {
   try {
+    // Initial settings load
+    cachedSettings = await getSettings();
+
     const tabs = await chrome.tabs.query({});
-    const settings = await getSettings();
+    const lastFocused = await chrome.windows.getLastFocused();
 
     for (const tab of tabs) {
       if (tab.id === undefined) continue;
@@ -114,43 +130,34 @@ async function initializeAllTabs() {
         if (url.startsWith("http://") || url.startsWith("https://")) {
           await saveActivePinnedTab(tab.id, url);
 
-          if (!settings.pinnedBaselines.includes(url)) {
-            settings.pinnedBaselines.push(url);
-            await saveSettings({ pinnedBaselines: settings.pinnedBaselines });
+          if (!cachedSettings.pinnedBaselines.includes(url)) {
+            cachedSettings.pinnedBaselines.push(url);
+            await saveSettings({ pinnedBaselines: cachedSettings.pinnedBaselines });
           }
         }
       }
 
-      await updateTabAlarm(tab);
+      await updateTabAlarm(tab, lastFocused.id);
     }
   } catch (error) {
     console.error("Error during Tab Stasis initialization:", error);
   }
 }
 
-// Window focus changed listener
-chrome.windows.onFocusChanged.addListener(async () => {
-  try {
-    const tabs = await chrome.tabs.query({});
-    for (const tab of tabs) {
-      await updateTabAlarm(tab);
-    }
-  } catch (error) {
-    console.error("Error in onFocusChanged listener:", error);
+// Keep cached settings in sync with storage
+chrome.storage.onChanged.addListener((changes, area) => {
+  if (area === "local" && changes.tabstasis_settings) {
+    cachedSettings = changes.tabstasis_settings.newValue;
+    // When settings change, re-evaluate all alarms (e.g. if timeout changed)
+    updateAllTabAlarms();
   }
 });
 
+// Window focus changed listener
+chrome.windows.onFocusChanged.addListener(updateAllTabAlarms);
+
 // Tab activated listener
-chrome.tabs.onActivated.addListener(async () => {
-  try {
-    const tabs = await chrome.tabs.query({});
-    for (const tab of tabs) {
-      await updateTabAlarm(tab);
-    }
-  } catch (error) {
-    console.error("Error in onActivated listener:", error);
-  }
-});
+chrome.tabs.onActivated.addListener(updateAllTabAlarms);
 
 // Tab updated listener (URL loaded, pinned status change, audible status change)
 chrome.tabs.onUpdated.addListener(async (tabId, changeInfo, tab) => {
@@ -162,10 +169,9 @@ chrome.tabs.onUpdated.addListener(async (tabId, changeInfo, tab) => {
         if (url.startsWith("http://") || url.startsWith("https://")) {
           await saveActivePinnedTab(tabId, url);
 
-          const settings = await getSettings();
-          if (!settings.pinnedBaselines.includes(url)) {
-            settings.pinnedBaselines.push(url);
-            await saveSettings({ pinnedBaselines: settings.pinnedBaselines });
+          if (!cachedSettings.pinnedBaselines.includes(url)) {
+            cachedSettings.pinnedBaselines.push(url);
+            await saveSettings({ pinnedBaselines: cachedSettings.pinnedBaselines });
           }
         }
       } else if (changeInfo.pinned === false) {
@@ -219,7 +225,6 @@ chrome.tabs.onRemoved.addListener(async (tabId, removeInfo) => {
                 await chrome.tabs.discard(newTab.id);
               } catch {
                 // Discarding immediately can fail if page hasn't initialized yet.
-                // That is fine, the inactivity alarm will trigger soon.
               }
             }
           },

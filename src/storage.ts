@@ -34,41 +34,12 @@ function getStorage(): chrome.storage.LocalStorageArea | null {
  */
 export async function getSettings(): Promise<Settings> {
   const store = getStorage();
-  if (!store) {
-    return DEFAULT_SETTINGS;
-  }
+  if (!store) return DEFAULT_SETTINGS;
 
   return new Promise((resolve) => {
     store.get(STORAGE_KEYS.SETTINGS, (result) => {
-      const saved = result[STORAGE_KEYS.SETTINGS];
-      if (saved) {
-        resolve({
-          hibernationTimeout:
-            typeof saved.hibernationTimeout === "number"
-              ? saved.hibernationTimeout
-              : DEFAULT_SETTINGS.hibernationTimeout,
-          pinnedBaselines: Array.isArray(saved.pinnedBaselines)
-            ? saved.pinnedBaselines
-            : DEFAULT_SETTINGS.pinnedBaselines,
-          exceptionsList: Array.isArray(saved.exceptionsList)
-            ? saved.exceptionsList
-            : DEFAULT_SETTINGS.exceptionsList,
-          exemptAudible:
-            typeof saved.exemptAudible === "boolean"
-              ? saved.exemptAudible
-              : DEFAULT_SETTINGS.exemptAudible,
-          exemptPinned:
-            typeof saved.exemptPinned === "boolean"
-              ? saved.exemptPinned
-              : DEFAULT_SETTINGS.exemptPinned,
-          exemptActiveOnlyFocused:
-            typeof saved.exemptActiveOnlyFocused === "boolean"
-              ? saved.exemptActiveOnlyFocused
-              : DEFAULT_SETTINGS.exemptActiveOnlyFocused,
-        });
-      } else {
-        resolve(DEFAULT_SETTINGS);
-      }
+      const saved = result[STORAGE_KEYS.SETTINGS] || {};
+      resolve({ ...DEFAULT_SETTINGS, ...saved });
     });
   });
 }
@@ -81,26 +52,7 @@ export async function saveSettings(settings: Partial<Settings>): Promise<void> {
   if (!store) return;
 
   const current = await getSettings();
-  const updated: Settings = {
-    hibernationTimeout:
-      typeof settings.hibernationTimeout === "number"
-        ? settings.hibernationTimeout
-        : current.hibernationTimeout,
-    pinnedBaselines: Array.isArray(settings.pinnedBaselines)
-      ? settings.pinnedBaselines
-      : current.pinnedBaselines,
-    exceptionsList: Array.isArray(settings.exceptionsList)
-      ? settings.exceptionsList
-      : current.exceptionsList,
-    exemptAudible:
-      typeof settings.exemptAudible === "boolean" ? settings.exemptAudible : current.exemptAudible,
-    exemptPinned:
-      typeof settings.exemptPinned === "boolean" ? settings.exemptPinned : current.exemptPinned,
-    exemptActiveOnlyFocused:
-      typeof settings.exemptActiveOnlyFocused === "boolean"
-        ? settings.exemptActiveOnlyFocused
-        : current.exemptActiveOnlyFocused,
-  };
+  const updated: Settings = { ...current, ...settings };
 
   return new Promise((resolve) => {
     store.set({ [STORAGE_KEYS.SETTINGS]: updated }, () => {
@@ -114,9 +66,7 @@ export async function saveSettings(settings: Partial<Settings>): Promise<void> {
  */
 export async function getActivePinnedTabs(): Promise<Record<string, string>> {
   const store = getStorage();
-  if (!store) {
-    return {};
-  }
+  if (!store) return {};
 
   return new Promise((resolve) => {
     store.get(STORAGE_KEYS.ACTIVE_PINNED_TABS, (result) => {
