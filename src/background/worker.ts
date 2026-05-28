@@ -47,6 +47,12 @@ function isHostExempt(url: string, exceptionsList: string[]): boolean {
 async function isTabExempt(tab: chrome.tabs.Tab, lastFocusedWindowId?: number): Promise<boolean> {
   if (tab.id === undefined) return true;
 
+  // Only manage tabs with valid HTTP/HTTPS URLs.
+  // This prevents discarding uninitialized, loading, or internal chrome pages.
+  if (!tab.url || (!tab.url.startsWith("http://") && !tab.url.startsWith("https://"))) {
+    return true;
+  }
+
   // 1. Handle active tab exemption rules
   if (tab.active) {
     if (cachedSettings.exemptActiveOnlyFocused) {
