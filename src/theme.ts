@@ -11,7 +11,7 @@ export interface ThemeSettings {
  */
 function hexToHsl(hex: string): { h: number; s: number; l: number } {
   hex = hex.replace(/^#/, "");
-  
+
   // Standardize 3-character hex to 6-character
   if (hex.length === 3) {
     hex = hex[0] + hex[0] + hex[1] + hex[1] + hex[2] + hex[2];
@@ -67,9 +67,10 @@ export function applyTheme(settings: ThemeSettings) {
 
   // 1. Derive Light Mode Variables
   const lightBgPrimary = `hsl(${lightHsl.h}, ${lightHsl.s}%, ${lightHsl.l}%)`;
-  const lightBgSecondary = lightHsl.l > 95 
-    ? "#ffffff" 
-    : `hsl(${lightHsl.h}, ${lightHsl.s}%, ${Math.min(100, lightHsl.l + 3)}%)`;
+  const lightBgSecondary =
+    lightHsl.l > 95
+      ? "#ffffff"
+      : `hsl(${lightHsl.h}, ${lightHsl.s}%, ${Math.min(100, lightHsl.l + 3)}%)`;
   const lightBgTertiary = `hsl(${lightHsl.h}, ${lightHsl.s}%, ${Math.max(0, lightHsl.l - 4)}%)`;
   const lightBorder = `hsl(${lightHsl.h}, ${Math.max(0, lightHsl.s - 5)}%, ${Math.max(0, lightHsl.l - 10)}%)`;
   const lightTextPrimary = lightHsl.l > 50 ? "hsl(0, 0%, 15%)" : "hsl(0, 0%, 92%)";
@@ -84,7 +85,8 @@ export function applyTheme(settings: ThemeSettings) {
   const darkTextSecondary = darkHsl.l < 50 ? "hsl(0, 0%, 60%)" : "hsl(0, 0%, 45%)";
 
   // 3. Derive Accent Behaviors
-  const accentHoverL = accentHsl.l > 50 ? Math.max(0, accentHsl.l - 8) : Math.min(100, accentHsl.l + 8);
+  const accentHoverL =
+    accentHsl.l > 50 ? Math.max(0, accentHsl.l - 8) : Math.min(100, accentHsl.l + 8);
   const accentHover = `hsl(${accentHsl.h}, ${accentHsl.s}%, ${accentHoverL}%)`;
   const accentGlow = `hsla(${accentHsl.h}, ${accentHsl.s}%, ${accentHsl.l}%, 0.25)`;
 

@@ -37,13 +37,19 @@ const hibernateRegularInput = document.getElementById(
   "hibernate-regular-input",
 ) as HTMLInputElement;
 const hibernatePinnedInput = document.getElementById("hibernate-pinned-input") as HTMLInputElement;
-const hibernateOnlyOnBatteryInput = document.getElementById("hibernate-only-on-battery-input") as HTMLInputElement;
+const hibernateOnlyOnBatteryInput = document.getElementById(
+  "hibernate-only-on-battery-input",
+) as HTMLInputElement;
 const persistPinnedInput = document.getElementById("persist-pinned-input") as HTMLInputElement;
 const exceptionsInput = document.getElementById("exceptions-input") as HTMLTextAreaElement;
 const sidebarRootSelect = document.getElementById("sidebar-root-select") as HTMLSelectElement;
 const enableSidebarInput = document.getElementById("enable-sidebar-input") as HTMLInputElement;
-const sidebarSearchAutoFocusInput = document.getElementById("sidebar-search-autofocus-input") as HTMLInputElement;
-const sidebarShowFaviconsInput = document.getElementById("sidebar-show-favicons-input") as HTMLInputElement;
+const sidebarSearchAutoFocusInput = document.getElementById(
+  "sidebar-search-autofocus-input",
+) as HTMLInputElement;
+const sidebarShowFaviconsInput = document.getElementById(
+  "sidebar-show-favicons-input",
+) as HTMLInputElement;
 const sidebarRootSection = document.getElementById("sidebar-root-section") as HTMLDivElement;
 
 // Theme color & preference DOM Elements
@@ -266,7 +272,7 @@ async function loadConfig() {
     sidebarRootSelect.value = originalSidebarRootFolderId;
 
     toggleSidebarRootVisibility(originalEnableSidebar);
-    
+
     // Apply theme
     applyTheme({
       themeAccent: originalThemeAccent,
@@ -275,7 +281,7 @@ async function loadConfig() {
       themeMode: originalThemeMode,
       themeFontSize: originalThemeFontSize,
     });
-    
+
     updatePresetSwatchesVisuals();
     checkIfChanged();
   } catch (error) {
@@ -385,7 +391,7 @@ function setupTabs() {
   navTabs.forEach((tab) => {
     tab.addEventListener("click", () => {
       const targetPaneId = `pane-${tab.getAttribute("data-pane")}`;
-      
+
       navTabs.forEach((t) => t.classList.remove("active"));
       tabPanes.forEach((p) => p.classList.remove("active"));
 

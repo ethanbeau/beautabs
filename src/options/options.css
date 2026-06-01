@@ -1,6 +1,6 @@
 :root {
   color-scheme: light dark;
-  
+
   /* Defaults which will be overwritten by applyTheme */
   --bg-primary: hsl(0, 0%, 97%);
   --bg-secondary: hsl(0, 0%, 100%);
@@ -16,7 +16,7 @@
   --radius-lg: 12px;
   --radius-md: 8px;
   --radius-sm: 6px;
-  
+
   --shadow-lg: 0 10px 30px rgba(0, 0, 0, 0.06);
   --transition-smooth: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
 }
@@ -53,7 +53,9 @@ body {
   justify-content: center;
   align-items: center;
   padding: 24px;
-  transition: background-color 0.3s ease, color 0.3s ease;
+  transition:
+    background-color 0.3s ease,
+    color 0.3s ease;
 }
 
 /* Two-column dashboard container */
@@ -69,7 +71,9 @@ body {
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow-lg);
   overflow: hidden;
-  transition: background-color 0.3s ease, border-color 0.3s ease;
+  transition:
+    background-color 0.3s ease,
+    border-color 0.3s ease;
 }
 
 /* Sidebar navigation styling */
@@ -82,7 +86,9 @@ body {
   padding: 24px 16px;
   gap: 24px;
   flex-shrink: 0;
-  transition: background-color 0.3s ease, border-color 0.3s ease;
+  transition:
+    background-color 0.3s ease,
+    border-color 0.3s ease;
 }
 
 .sidebar-header {
