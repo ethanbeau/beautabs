@@ -43,6 +43,7 @@ export const DEFAULT_SETTINGS: Settings = {
 const STORAGE_KEYS = {
   SETTINGS: "tabstasis_settings",
   ACTIVE_PINNED_TABS: "tabstasis_active_pinned_tabs",
+  FOLDER_CUSTOMIZATIONS: "tabstasis_folder_customizations",
 };
 
 // Safe access to chrome storage when available
@@ -143,4 +144,49 @@ export async function clearActivePinnedTabs(): Promise<void> {
   if (!store) return;
 
   await store.remove(STORAGE_KEYS.ACTIVE_PINNED_TABS);
+}
+
+export interface FolderCustomization {
+  emoji?: string;
+  color?: string;
+}
+
+/**
+ * Retrieve all folder customization settings.
+ */
+export async function getFolderCustomizations(): Promise<Record<string, FolderCustomization>> {
+  const store = getStorage();
+  if (!store) return {};
+
+  const result = await store.get(STORAGE_KEYS.FOLDER_CUSTOMIZATIONS);
+  return result[STORAGE_KEYS.FOLDER_CUSTOMIZATIONS] || {};
+}
+
+/**
+ * Save folder customization.
+ */
+export async function saveFolderCustomization(
+  folderId: string,
+  customization: FolderCustomization,
+): Promise<void> {
+  const store = getStorage();
+  if (!store) return;
+
+  const current = await getFolderCustomizations();
+  current[folderId] = customization;
+
+  await store.set({ [STORAGE_KEYS.FOLDER_CUSTOMIZATIONS]: current });
+}
+
+/**
+ * Remove folder customization.
+ */
+export async function removeFolderCustomization(folderId: string): Promise<void> {
+  const store = getStorage();
+  if (!store) return;
+
+  const current = await getFolderCustomizations();
+  delete current[folderId];
+
+  await store.set({ [STORAGE_KEYS.FOLDER_CUSTOMIZATIONS]: current });
 }

@@ -72,6 +72,12 @@
             &times;
           </button>
         </div>
+        <div class="search-filters" id="search-filters">
+          <button class="filter-chip active" data-filter="all" type="button">All</button>
+          <button class="filter-chip" data-filter="folders" type="button">Folders</button>
+          <button class="filter-chip" data-filter="bookmarks" type="button">Bookmarks</button>
+          <button class="filter-chip" data-filter="recent" type="button">Recent</button>
+        </div>
       </div>
 
       <nav class="breadcrumbs-container" aria-label="Folder path">
@@ -112,6 +118,119 @@
         <div class="dialog-actions">
           <button type="button" id="dialog-cancel-btn" class="dialog-btn secondary">Cancel</button>
           <button type="submit" id="dialog-save-btn" class="dialog-btn primary">Save</button>
+        </div>
+      </form>
+    </dialog>
+
+    <!-- Custom Context Menu -->
+    <div id="custom-context-menu" class="context-menu" style="display: none;">
+      <button id="ctx-open-new-tab" class="context-menu-item" type="button">
+        Open in new tab
+      </button>
+      <button id="ctx-open-incognito" class="context-menu-item" type="button">
+        Open in incognito
+      </button>
+      <button id="ctx-open-profile" class="context-menu-item disabled" type="button" title="Hold Shift + Right-Click to use Chrome's native menu and open in other profiles">
+        Open in Profile... (Shift+Right-Click)
+      </button>
+      <button id="ctx-copy-url" class="context-menu-item" type="button">
+        Copy link address
+      </button>
+      <button id="ctx-copy-markdown" class="context-menu-item" type="button">
+        Copy as Markdown
+      </button>
+      <div class="context-menu-separator" id="ctx-sep-1"></div>
+      <button id="ctx-edit-item" class="context-menu-item" type="button">Rename / Edit</button>
+      <button id="ctx-customize-folder" class="context-menu-item" type="button">
+        Customize folder
+      </button>
+      <div class="context-menu-separator"></div>
+      <button id="ctx-delete-item" class="context-menu-item text-danger" type="button">
+        Delete
+      </button>
+    </div>
+
+    <!-- Customize Folder Dialog -->
+    <dialog id="customize-folder-dialog" class="custom-dialog">
+      <form id="customize-folder-form" method="dialog">
+        <h2>Customize Folder</h2>
+        <p class="dialog-subtitle">
+          Customizing <strong id="customize-folder-name">Folder</strong>
+        </p>
+
+        <div class="form-group">
+          <label>Folder Emoji</label>
+          <div class="emoji-grid" id="emoji-grid">
+            <button type="button" class="emoji-btn" data-emoji="📁">📁</button>
+            <button type="button" class="emoji-btn" data-emoji="💼">💼</button>
+            <button type="button" class="emoji-btn" data-emoji="📚">📚</button>
+            <button type="button" class="emoji-btn" data-emoji="🏠">🏠</button>
+            <button type="button" class="emoji-btn" data-emoji="🎮">🎮</button>
+            <button type="button" class="emoji-btn" data-emoji="🎨">🎨</button>
+            <button type="button" class="emoji-btn" data-emoji="✈️">✈️</button>
+            <button type="button" class="emoji-btn" data-emoji="💡">💡</button>
+            <button type="button" class="emoji-btn" data-emoji="❤️">❤️</button>
+            <button type="button" class="emoji-btn" data-emoji="🔥">🔥</button>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label>Folder Color Accent</label>
+          <div class="color-dot-grid" id="color-dot-grid">
+            <button
+              type="button"
+              class="color-dot-btn default active"
+              data-color="default"
+              title="Default Theme Color"
+            ></button>
+            <button
+              type="button"
+              class="color-dot-btn"
+              data-color="#f43f5e"
+              style="background-color: #f43f5e"
+              title="Rose Red"
+            ></button>
+            <button
+              type="button"
+              class="color-dot-btn"
+              data-color="#3b82f6"
+              style="background-color: #3b82f6"
+              title="Blue"
+            ></button>
+            <button
+              type="button"
+              class="color-dot-btn"
+              data-color="#10b981"
+              style="background-color: #10b981"
+              title="Emerald Green"
+            ></button>
+            <button
+              type="button"
+              class="color-dot-btn"
+              data-color="#a855f7"
+              style="background-color: #a855f7"
+              title="Purple"
+            ></button>
+            <button
+              type="button"
+              class="color-dot-btn"
+              data-color="#f97316"
+              style="background-color: #f97316"
+              title="Orange"
+            ></button>
+          </div>
+        </div>
+
+        <div class="dialog-actions">
+          <button type="button" id="customize-folder-clear-btn" class="dialog-btn secondary">
+            Reset
+          </button>
+          <button type="button" id="customize-folder-cancel-btn" class="dialog-btn secondary">
+            Cancel
+          </button>
+          <button type="submit" id="customize-folder-save-btn" class="dialog-btn primary">
+            Save
+          </button>
         </div>
       </form>
     </dialog>

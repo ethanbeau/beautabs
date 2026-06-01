@@ -7,6 +7,9 @@ import {
   removeActivePinnedTab,
   clearActivePinnedTabs,
   DEFAULT_SETTINGS,
+  getFolderCustomizations,
+  saveFolderCustomization,
+  removeFolderCustomization,
   type PinnedTabEntry,
 } from "./storage";
 
@@ -136,5 +139,24 @@ describe("Storage Module", () => {
     mockStorageStore["tabstasis_active_pinned_tabs"] = { "99": "https://old.com" };
     const active = await getActivePinnedTabs();
     expect(active["99"]).toEqual<PinnedTabEntry>({ url: "https://old.com", index: 0 });
+  });
+
+  it("should save, retrieve, and remove folder customizations", async () => {
+    let customs = await getFolderCustomizations();
+    expect(customs).toEqual({});
+
+    await saveFolderCustomization("folder-1", { emoji: "💼", color: "#3b82f6" });
+    customs = await getFolderCustomizations();
+    expect(customs["folder-1"]).toEqual({ emoji: "💼", color: "#3b82f6" });
+
+    await saveFolderCustomization("folder-2", { emoji: "🏠" });
+    customs = await getFolderCustomizations();
+    expect(customs["folder-2"]).toEqual({ emoji: "🏠" });
+    expect(customs["folder-1"]).toEqual({ emoji: "💼", color: "#3b82f6" });
+
+    await removeFolderCustomization("folder-1");
+    customs = await getFolderCustomizations();
+    expect(customs["folder-1"]).toBeUndefined();
+    expect(customs["folder-2"]).toEqual({ emoji: "🏠" });
   });
 });

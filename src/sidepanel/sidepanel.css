@@ -607,3 +607,175 @@ body:not(.sidebar-dragging) .list-item:hover .item-delete-btn {
 .item-delete-btn svg {
   display: block;
 }
+
+/* Search Filter Chips */
+.search-filters {
+  display: flex;
+  gap: 6px;
+  margin-top: 10px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.search-filters::-webkit-scrollbar {
+  display: none;
+}
+.filter-chip {
+  background-color: var(--bg-tertiary);
+  border: 1px solid var(--border-color);
+  color: var(--text-secondary);
+  padding: 4px 10px;
+  font-family: inherit;
+  font-size: 0.75rem;
+  font-weight: 600;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  white-space: nowrap;
+  transition: var(--transition-smooth);
+}
+.filter-chip:hover {
+  background-color: var(--border-color);
+  color: var(--text-primary);
+}
+.filter-chip.active {
+  background-color: var(--accent-color);
+  color: #ffffff;
+  border-color: var(--accent-color);
+}
+@media (prefers-color-scheme: light) {
+  .filter-chip.active {
+    color: hsl(0, 0%, 8%);
+  }
+}
+
+/* Custom Context Menu */
+.context-menu {
+  position: fixed;
+  z-index: 1000;
+  background-color: var(--bg-secondary);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-md);
+  padding: 6px 0;
+  min-width: 160px;
+  backdrop-filter: blur(8px);
+  animation: contextMenuFade 0.15s cubic-bezier(0.16, 1, 0.3, 1);
+}
+@keyframes contextMenuFade {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+.context-menu-item {
+  display: block;
+  width: 100%;
+  text-align: left;
+  background: transparent;
+  border: none;
+  padding: 8px 14px;
+  font-family: inherit;
+  font-size: 0.82rem;
+  font-weight: 500;
+  color: var(--text-primary);
+  cursor: pointer;
+  transition: var(--transition-smooth);
+}
+.context-menu-item:hover {
+  background-color: var(--bg-tertiary);
+  color: var(--accent-color);
+}
+.context-menu-item.text-danger {
+  color: hsl(0, 80%, 55%);
+}
+.context-menu-item.text-danger:hover {
+  background-color: hsla(0, 80%, 55%, 0.15);
+  color: hsl(0, 80%, 55%);
+}
+.context-menu-item.disabled {
+  color: var(--text-secondary);
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+.context-menu-item.disabled:hover {
+  background-color: transparent;
+  color: var(--text-secondary);
+}
+.context-menu-separator {
+  height: 1px;
+  background-color: var(--border-color);
+  margin: 6px 0;
+}
+
+/* Customize Folder grids */
+.emoji-grid {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 8px;
+  margin-top: 6px;
+}
+.emoji-btn {
+  background-color: var(--bg-tertiary);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-sm);
+  padding: 8px;
+  font-size: 1.1rem;
+  cursor: pointer;
+  transition: var(--transition-smooth);
+}
+.emoji-btn:hover {
+  background-color: var(--border-color);
+  transform: scale(1.05);
+}
+.emoji-btn.active {
+  border-color: var(--accent-color);
+  background-color: var(--accent-glow);
+}
+
+.color-dot-grid {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 8px;
+  margin-top: 6px;
+}
+.color-dot-btn {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  border: 2px solid transparent;
+  cursor: pointer;
+  transition: var(--transition-smooth);
+  box-shadow: var(--shadow-sm);
+}
+.color-dot-btn.default {
+  background-color: var(--bg-tertiary);
+  border: 2px dashed var(--text-secondary);
+}
+.color-dot-btn:hover {
+  transform: scale(1.1);
+}
+.color-dot-btn.active {
+  border-color: var(--text-primary);
+  transform: scale(1.05);
+}
+
+/* Drag reordering indicators */
+.list-item.drag-over-top {
+  border-top: 2px solid var(--accent-color) !important;
+}
+.list-item.drag-over-bottom {
+  border-bottom: 2px solid var(--accent-color) !important;
+}
+
+/* Search Highlight styling */
+.search-highlight {
+  background-color: var(--accent-glow);
+  color: var(--text-primary);
+  font-weight: 700;
+  border-bottom: 1.5px solid var(--accent-color);
+  border-radius: 2px;
+  padding: 0 1px;
+}
