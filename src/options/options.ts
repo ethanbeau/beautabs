@@ -63,6 +63,18 @@ const accentPresets = document.getElementById("accent-presets") as HTMLDivElemen
 const lightBgPresets = document.getElementById("light-bg-presets") as HTMLDivElement;
 const darkBgPresets = document.getElementById("dark-bg-presets") as HTMLDivElement;
 
+// Dashboard DOM Elements
+const statTotalTabs = document.getElementById("stat-total-tabs") as HTMLSpanElement;
+const statActiveTabs = document.getElementById("stat-active-tabs") as HTMLSpanElement;
+const statHibernatedTabs = document.getElementById("stat-hibernated-tabs") as HTMLSpanElement;
+const memorySavedValue = document.getElementById("memory-saved-value") as HTMLSpanElement;
+const memorySavedProgress = document.getElementById("memory-saved-progress") as HTMLDivElement;
+const memorySavedPercentage = document.getElementById("memory-saved-percentage") as HTMLSpanElement;
+
+
+const btnHibernateNow = document.getElementById("btn-hibernate-now") as HTMLButtonElement;
+const btnWakeAll = document.getElementById("btn-wake-all") as HTMLButtonElement;
+
 // Helper to show status message
 function showStatus(text: string, type: "success" | "error") {
   statusMessage.textContent = text;
@@ -425,11 +437,162 @@ function setupColorPresets() {
   attachPresets(darkBgPresets, themeDarkBgInput);
 }
 
+/**
+ * Retrieve current tab statistics and device physical memory load,
+ * updating the dashboard elements dynamically.
+ */
+async function updateDashboardStats() {
+  try {
+    // 1. Get tab counts
+    if (typeof chrome !== "undefined" && chrome.tabs) {
+      const tabs = await chrome.tabs.query({});
+      const total = tabs.length;
+      const hibernated = tabs.filter((t) => t.discarded).length;
+      const active = total - hibernated;
+
+      if (statTotalTabs) statTotalTabs.textContent = total.toString();
+      if (statActiveTabs) statActiveTabs.textContent = active.toString();
+      if (statHibernatedTabs) statHibernatedTabs.textContent = hibernated.toString();
+
+      // Estimated Memory Saved (150MB per hibernated tab)
+      const savedMemoryMB = hibernated * 150;
+      if (memorySavedValue) memorySavedValue.textContent = savedMemoryMB.toLocaleString();
+
+      const savedPct = total > 0 ? Math.round((hibernated / total) * 100) : 0;
+      if (memorySavedProgress) memorySavedProgress.style.width = `${savedPct}%`;
+      if (memorySavedPercentage) {
+        memorySavedPercentage.textContent = `${savedPct}% of total tabs suspended`;
+      }
+    }
+
+
+  } catch (error) {
+    console.error("Error updating dashboard stats:", error);
+  }
+}
+
+/**
+ * Sweeps through all tabs to manually hibernate any inactive/non-exempt tabs immediately.
+ */
+async function hibernateInactiveNow() {
+  try {
+    const settings = await getSettings();
+    const tabs = await chrome.tabs.query({});
+    let discardCount = 0;
+
+    let focusedWindowId: number | undefined;
+    try {
+      const lastFocused = await chrome.windows.getLastFocused();
+      focusedWindowId = lastFocused.id;
+    } catch {}
+
+    for (const tab of tabs) {
+      if (tab.id === undefined || tab.discarded) continue;
+
+      // Only manage HTTP/HTTPS
+      if (!tab.url || (!tab.url.startsWith("http://") && !tab.url.startsWith("https://"))) {
+        continue;
+      }
+
+      // Check exemptions:
+      // Active check
+      if (tab.active) {
+        if (settings.exemptActiveOnlyFocused) {
+          if (tab.windowId === focusedWindowId) continue;
+        } else {
+          continue;
+        }
+      }
+
+      // Regular / Pinned configuration check
+      if (!tab.pinned && !settings.hibernateRegularTabs) continue;
+      if (tab.pinned && !settings.hibernatePinnedTabs) continue;
+
+      // Audible check
+      if (tab.audible && settings.exemptAudible) continue;
+
+      // Exceptions list whitelist check
+      if (tab.url) {
+        const urlObj = new URL(tab.url);
+        const host = urlObj.hostname.toLowerCase();
+        const isExempt = settings.exceptionsList.some((domain) => {
+          const cleanDomain = domain.trim().toLowerCase();
+          if (!cleanDomain) return false;
+          return host === cleanDomain || host.endsWith("." + cleanDomain);
+        });
+        if (isExempt) continue;
+      }
+
+      // If we got here, discard it
+      try {
+        await chrome.tabs.discard(tab.id);
+        discardCount++;
+      } catch (err) {
+        console.error(`Error discarding tab ${tab.id}:`, err);
+      }
+    }
+
+    showStatus(`Successfully hibernated ${discardCount} inactive tabs.`, "success");
+    await updateDashboardStats();
+  } catch (error) {
+    console.error("Error in hibernateInactiveNow:", error);
+    showStatus("Failed to run hibernation sweep.", "error");
+  }
+}
+
+/**
+ * Wakes up/reloads all currently hibernated tabs.
+ */
+async function wakeAllTabs() {
+  try {
+    const tabs = await chrome.tabs.query({});
+    let reloadCount = 0;
+
+    for (const tab of tabs) {
+      if (tab.id !== undefined && tab.discarded) {
+        try {
+          await chrome.tabs.reload(tab.id);
+          reloadCount++;
+        } catch (err) {
+          console.error(`Error reloading tab ${tab.id}:`, err);
+        }
+      }
+    }
+
+    showStatus(`Successfully resumed ${reloadCount} hibernated tabs.`, "success");
+    await updateDashboardStats();
+  } catch (error) {
+    console.error("Error in wakeAllTabs:", error);
+    showStatus("Failed to resume all tabs.", "error");
+  }
+}
+
 // Event Listeners
 document.addEventListener("DOMContentLoaded", () => {
   setupTabs();
   setupColorPresets();
   loadConfig();
+
+  // Initial dashboard load
+  updateDashboardStats();
+
+  // Periodic statistics refresh
+  setInterval(updateDashboardStats, 5000);
+
+  // Instant refresh when tabs are created, closed, or updated
+  if (typeof chrome !== "undefined" && chrome.tabs) {
+    chrome.tabs.onCreated.addListener(updateDashboardStats);
+    chrome.tabs.onRemoved.addListener(updateDashboardStats);
+    chrome.tabs.onUpdated.addListener(updateDashboardStats);
+  }
+
+  // Quick Action triggers
+  if (btnHibernateNow) {
+    btnHibernateNow.addEventListener("click", hibernateInactiveNow);
+  }
+  if (btnWakeAll) {
+    btnWakeAll.addEventListener("click", wakeAllTabs);
+  }
 });
 
 timeoutInput.addEventListener("input", checkIfChanged);

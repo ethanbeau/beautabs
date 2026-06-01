@@ -779,3 +779,13 @@ body:not(.sidebar-dragging) .list-item:hover .item-delete-btn {
   border-radius: 2px;
   padding: 0 1px;
 }
+
+/* Keyboard navigation selected styling */
+.list-item.keyboard-selected {
+  background-color: var(--bg-tertiary) !important;
+  border-color: var(--accent-color) !important;
+  box-shadow:
+    var(--shadow-sm),
+    0 0 0 2px var(--accent-glow) !important;
+  transform: translateY(-1px);
+}
