@@ -1066,6 +1066,14 @@ addItemForm.addEventListener("submit", async (e) => {
   }
 });
 
+// Connect port to background worker to track open state and handle toggling close command
+const port = chrome.runtime.connect({ name: "sidepanel" });
+port.onMessage.addListener((message) => {
+  if (message.action === "close_sidebar") {
+    window.close();
+  }
+});
+
 // Initial rendering sequence
 document.addEventListener("DOMContentLoaded", () => {
   initializeSidebar();
