@@ -47,6 +47,11 @@ const ctxCustomizeFolder = document.getElementById("ctx-customize-folder") as HT
 const ctxDeleteItem = document.getElementById("ctx-delete-item") as HTMLButtonElement;
 const ctxSep1 = document.getElementById("ctx-sep-1") as HTMLDivElement;
 
+// Background context menu elements
+const backgroundContextMenu = document.getElementById("background-context-menu") as HTMLDivElement;
+const bgCtxAddBookmark = document.getElementById("bg-ctx-add-bookmark") as HTMLButtonElement;
+const bgCtxAddFolder = document.getElementById("bg-ctx-add-folder") as HTMLButtonElement;
+
 // Customize folder elements
 const customizeFolderDialog = document.getElementById(
   "customize-folder-dialog",
@@ -75,6 +80,7 @@ let activeSearchFilter: "all" | "folders" | "bookmarks" | "recent" = "all";
 let folderCustomizations: Record<string, FolderCustomization> = {};
 let selectedEmoji: string = "📁";
 let selectedColor: string = "default";
+let activeKeyboardIndex: number = -1;
 
 // Icons (SVG strings)
 const FOLDER_SVG = `<svg viewBox="0 0 24 24" width="16" height="16"><path fill="currentColor" d="M10 4H4c-1.1 0-1.99.9-1.99 2L2 18c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2h-8l-2-2z"/></svg>`;
@@ -176,6 +182,7 @@ function highlightText(text: string, query: string): string {
  */
 function displayItems(items: chrome.bookmarks.BookmarkTreeNode[], isSearchResult = false) {
   bookmarksList.innerHTML = "";
+  activeKeyboardIndex = -1;
 
   if (items.length === 0) {
     showEmptyState(isSearchResult ? "No matching bookmarks found." : "This folder is empty.");
@@ -700,11 +707,65 @@ function hideContextMenu() {
   customContextMenu.style.display = "none";
 }
 
-document.addEventListener("click", hideContextMenu);
+function hideBackgroundContextMenu() {
+  backgroundContextMenu.style.display = "none";
+}
+
+function showBackgroundContextMenu(e: MouseEvent) {
+  const isRoot = currentFolderId === "0";
+  bgCtxAddBookmark.disabled = isRoot;
+  bgCtxAddFolder.disabled = isRoot;
+  if (isRoot) {
+    bgCtxAddBookmark.classList.add("disabled");
+    bgCtxAddFolder.classList.add("disabled");
+  } else {
+    bgCtxAddBookmark.classList.remove("disabled");
+    bgCtxAddFolder.classList.remove("disabled");
+  }
+
+  backgroundContextMenu.style.display = "block";
+
+  // Prevent menu overflow
+  const menuWidth = 160;
+  const menuHeight = 100;
+  let x = e.clientX;
+  let y = e.clientY;
+
+  if (x + menuWidth > window.innerWidth) {
+    x = window.innerWidth - menuWidth - 8;
+  }
+  if (y + menuHeight > window.innerHeight) {
+    y = window.innerHeight - menuHeight - 8;
+  }
+
+  backgroundContextMenu.style.left = `${x}px`;
+  backgroundContextMenu.style.top = `${y}px`;
+}
+
+document.addEventListener("click", () => {
+  hideContextMenu();
+  hideBackgroundContextMenu();
+});
+
 document.addEventListener("contextmenu", (e) => {
+  if (e.shiftKey) return;
+
   const target = e.target as HTMLElement;
-  if (!target.closest(".list-item")) {
+  const listItem = target.closest(".list-item");
+  const inListContainer = target.closest(".list-container");
+
+  if (listItem) {
+    hideBackgroundContextMenu();
+    return;
+  }
+
+  if (inListContainer) {
+    e.preventDefault();
     hideContextMenu();
+    showBackgroundContextMenu(e);
+  } else {
+    hideContextMenu();
+    hideBackgroundContextMenu();
   }
 });
 
@@ -868,26 +929,92 @@ customizeFolderDialog.addEventListener("click", (e) => {
 // Event Listeners
 searchInput.addEventListener("input", performSearch);
 
+function updateKeyboardSelection() {
+  const items = bookmarksList.querySelectorAll(".list-item") as NodeListOf<HTMLAnchorElement>;
+  items.forEach((item, index) => {
+    if (index === activeKeyboardIndex) {
+      item.classList.add("keyboard-selected");
+      item.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    } else {
+      item.classList.remove("keyboard-selected");
+    }
+  });
+}
+
 searchInput.addEventListener("keydown", async (e) => {
-  if (e.key === "Enter") {
-    const query = searchInput.value.trim();
-    if (query) {
-      try {
-        let results: chrome.bookmarks.BookmarkTreeNode[] = [];
-        if (activeSearchFilter === "recent") {
-          results = await chrome.bookmarks.getRecent(40);
-        } else {
-          results = await chrome.bookmarks.search(query);
+  const listItems = bookmarksList.querySelectorAll(".list-item") as NodeListOf<HTMLAnchorElement>;
+
+  if (e.key === "ArrowDown") {
+    e.preventDefault();
+    if (listItems.length === 0) return;
+    activeKeyboardIndex = (activeKeyboardIndex + 1) % listItems.length;
+    updateKeyboardSelection();
+  } else if (e.key === "ArrowUp") {
+    e.preventDefault();
+    if (listItems.length === 0) return;
+    activeKeyboardIndex = (activeKeyboardIndex - 1 + listItems.length) % listItems.length;
+    updateKeyboardSelection();
+  } else if (e.key === "Escape") {
+    e.preventDefault();
+    searchInput.value = "";
+    clearSearchBtn.style.display = "none";
+    activeSearchFilter = "all";
+    searchFilters.style.display = "none";
+    searchFilters.querySelectorAll(".filter-chip").forEach((chip) => {
+      if (chip.getAttribute("data-filter") === "all") {
+        chip.classList.add("active");
+      } else {
+        chip.classList.remove("active");
+      }
+    });
+    renderFolder(currentFolderId);
+    searchInput.blur();
+  } else if (e.key === "Enter") {
+    e.preventDefault();
+    if (listItems.length === 0) return;
+
+    if (activeKeyboardIndex >= 0 && activeKeyboardIndex < listItems.length) {
+      const selectedEl = listItems[activeKeyboardIndex];
+      const selectedId = selectedEl.dataset.id;
+      if (selectedId) {
+        try {
+          const nodes = await chrome.bookmarks.get(selectedId);
+          if (nodes && nodes[0]) {
+            const item = nodes[0];
+            if (item.url) {
+              chrome.tabs.create({ url: item.url });
+              searchInput.value = "";
+              clearSearchBtn.style.display = "none";
+              renderFolder(currentFolderId);
+            } else {
+              folderHistory.push({ id: item.id, title: item.title || "Folder" });
+              renderFolder(item.id);
+            }
+          }
+        } catch (error) {
+          console.error("Error opening keyboard selected item:", error);
         }
-        const firstBookmark = results.find((item) => item.url);
-        if (firstBookmark && firstBookmark.url) {
-          chrome.tabs.create({ url: firstBookmark.url });
-          searchInput.value = "";
-          clearSearchBtn.style.display = "none";
-          renderFolder(currentFolderId);
+      }
+    } else {
+      const query = searchInput.value.trim();
+      if (query) {
+        try {
+          let results: chrome.bookmarks.BookmarkTreeNode[] = [];
+          if (activeSearchFilter === "recent") {
+            results = await chrome.bookmarks.getRecent(40);
+          } else {
+            results = await chrome.bookmarks.search(query);
+          }
+          const firstBookmark = results.find((item) => item.url);
+          if (firstBookmark && firstBookmark.url) {
+            chrome.tabs.create({ url: firstBookmark.url });
+            searchInput.value = "";
+            clearSearchBtn.style.display = "none";
+            renderFolder(currentFolderId);
+          }
+        } catch (error) {
+          console.error("Error opening bookmark on Enter fallback:", error);
         }
-      } catch (error) {
-        console.error("Error opening bookmark on Enter:", error);
       }
     }
   }
@@ -959,8 +1086,9 @@ chrome.storage.onChanged.addListener(async (changes, areaName) => {
   }
 });
 
-// Add Folder modal opening trigger
-addFolderBtn.addEventListener("click", () => {
+// Shared Bookmark and Folder creation triggers
+function triggerAddFolder() {
+  if (currentFolderId === "0") return;
   dialogMode = "add";
   addMode = "folder";
   dialogTitle.textContent = "Add Folder";
@@ -977,10 +1105,10 @@ addFolderBtn.addEventListener("click", () => {
 
   addItemDialog.showModal();
   itemNameInput.focus();
-});
+}
 
-// Add Bookmark modal opening trigger
-addBookmarkBtn.addEventListener("click", async () => {
+async function triggerAddBookmark() {
+  if (currentFolderId === "0") return;
   dialogMode = "add";
   addMode = "bookmark";
   dialogTitle.textContent = "Add Bookmark";
@@ -1007,7 +1135,15 @@ addBookmarkBtn.addEventListener("click", async () => {
 
   addItemDialog.showModal();
   itemNameInput.focus();
-});
+}
+
+// Add Folder modal opening trigger
+addFolderBtn.addEventListener("click", triggerAddFolder);
+bgCtxAddFolder.addEventListener("click", triggerAddFolder);
+
+// Add Bookmark modal opening trigger
+addBookmarkBtn.addEventListener("click", triggerAddBookmark);
+bgCtxAddBookmark.addEventListener("click", triggerAddBookmark);
 
 // Cancel Dialog trigger
 dialogCancelBtn.addEventListener("click", () => {

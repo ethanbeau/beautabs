@@ -84,7 +84,7 @@
         <div id="breadcrumbs" class="breadcrumbs"></div>
       </nav>
 
-      <main class="list-container">
+      <main id="list-container" class="list-container">
         <div id="bookmarks-list" class="bookmarks-list"></div>
       </main>
 
@@ -123,19 +123,20 @@
     </dialog>
 
     <!-- Custom Context Menu -->
-    <div id="custom-context-menu" class="context-menu" style="display: none;">
-      <button id="ctx-open-new-tab" class="context-menu-item" type="button">
-        Open in new tab
-      </button>
+    <div id="custom-context-menu" class="context-menu" style="display: none">
+      <button id="ctx-open-new-tab" class="context-menu-item" type="button">Open in new tab</button>
       <button id="ctx-open-incognito" class="context-menu-item" type="button">
         Open in incognito
       </button>
-      <button id="ctx-open-profile" class="context-menu-item disabled" type="button" title="Hold Shift + Right-Click to use Chrome's native menu and open in other profiles">
+      <button
+        id="ctx-open-profile"
+        class="context-menu-item disabled"
+        type="button"
+        title="Hold Shift + Right-Click to use Chrome's native menu and open in other profiles"
+      >
         Open in Profile... (Shift+Right-Click)
       </button>
-      <button id="ctx-copy-url" class="context-menu-item" type="button">
-        Copy link address
-      </button>
+      <button id="ctx-copy-url" class="context-menu-item" type="button">Copy link address</button>
       <button id="ctx-copy-markdown" class="context-menu-item" type="button">
         Copy as Markdown
       </button>
@@ -148,6 +149,12 @@
       <button id="ctx-delete-item" class="context-menu-item text-danger" type="button">
         Delete
       </button>
+    </div>
+
+    <!-- Background Context Menu -->
+    <div id="background-context-menu" class="context-menu" style="display: none">
+      <button id="bg-ctx-add-bookmark" class="context-menu-item" type="button">Add Bookmark</button>
+      <button id="bg-ctx-add-folder" class="context-menu-item" type="button">Add Folder</button>
     </div>
 
     <!-- Customize Folder Dialog -->
