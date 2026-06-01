@@ -31,47 +31,47 @@
           </div>
         </div>
 
-        <!-- Pinned Baselines Setting -->
+        <!-- Hibernation Toggles -->
         <div class="setting-section">
           <div class="section-label">
-            <h2>Pinned Baselines</h2>
-            <p>Closed pinned tabs restore to these baseline URLs</p>
-          </div>
-
-          <div class="add-baseline-form">
-            <input type="url" id="new-baseline-input" placeholder="https://example.com" />
-            <button type="button" id="add-baseline-btn" class="btn-accent">Add</button>
-          </div>
-
-          <div class="baselines-list-wrapper">
-            <ul id="baselines-list" class="baselines-list"></ul>
-            <div id="no-baselines" class="empty-state">
-              <p>No pinned baseline URLs registered.</p>
-            </div>
-          </div>
-        </div>
-
-        <!-- Exemptions Setting -->
-        <div class="setting-section">
-          <div class="section-label">
-            <h2>Exemptions</h2>
-            <p>Exclude matching tabs from hibernation</p>
+            <h2>Hibernation</h2>
+            <p>Control which tabs are subject to the inactivity timeout</p>
           </div>
 
           <div class="checkbox-group">
+            <label class="checkbox-label">
+              <input type="checkbox" id="hibernate-regular-input" />
+              <span>Hibernate regular tabs</span>
+            </label>
+
+            <label class="checkbox-label">
+              <input type="checkbox" id="hibernate-pinned-input" />
+              <span>Hibernate pinned tabs</span>
+            </label>
+
             <label class="checkbox-label">
               <input type="checkbox" id="exempt-audible-input" />
               <span>Exempt tabs playing audio</span>
             </label>
 
             <label class="checkbox-label">
-              <input type="checkbox" id="exempt-pinned-input" />
-              <span>Exempt pinned tabs from hibernation</span>
-            </label>
-
-            <label class="checkbox-label">
               <input type="checkbox" id="exempt-active-focused-input" />
               <span>Only exempt active tab in the focused window</span>
+            </label>
+          </div>
+        </div>
+
+        <!-- Pinned Tabs Setting -->
+        <div class="setting-section">
+          <div class="section-label">
+            <h2>Pinned Tabs</h2>
+            <p>Manage behavior for pinned tabs</p>
+          </div>
+
+          <div class="checkbox-group">
+            <label class="checkbox-label">
+              <input type="checkbox" id="persist-pinned-input" />
+              <span>Keep pinned tabs persistent across sessions</span>
             </label>
           </div>
         </div>

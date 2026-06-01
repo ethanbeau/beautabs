@@ -1,19 +1,23 @@
 export interface Settings {
   hibernationTimeout: number; // in minutes
-  pinnedBaselines: string[]; // list of pinned baseline URLs
   exceptionsList: string[]; // list of domains that should not hibernate
   exemptAudible: boolean; // whether tabs playing audio are exempt
-  exemptPinned: boolean; // whether pinned tabs are exempt from hibernation
+  exemptPinned: boolean; // DEPRECATED: superseded by hibernatePinnedTabs
   exemptActiveOnlyFocused: boolean; // if true, only active tab of focused window is exempt
+  hibernateRegularTabs: boolean; // whether non-pinned tabs are subject to hibernation timeout
+  hibernatePinnedTabs: boolean; // whether pinned tabs are subject to hibernation timeout
+  persistPinnedTabs: boolean; // whether closed pinned tabs are recreated to persist across sessions
 }
 
 export const DEFAULT_SETTINGS: Settings = {
   hibernationTimeout: 30,
-  pinnedBaselines: [],
   exceptionsList: [],
   exemptAudible: true,
   exemptPinned: false,
   exemptActiveOnlyFocused: false,
+  hibernateRegularTabs: true,
+  hibernatePinnedTabs: true,
+  persistPinnedTabs: true,
 };
 
 const STORAGE_KEYS = {
@@ -36,12 +40,14 @@ export async function getSettings(): Promise<Settings> {
   const store = getStorage();
   if (!store) return DEFAULT_SETTINGS;
 
-  return new Promise((resolve) => {
-    store.get(STORAGE_KEYS.SETTINGS, (result) => {
-      const saved = result[STORAGE_KEYS.SETTINGS] || {};
-      resolve({ ...DEFAULT_SETTINGS, ...saved });
-    });
-  });
+  const result = await store.get(STORAGE_KEYS.SETTINGS);
+  const saved = result[STORAGE_KEYS.SETTINGS] || {};
+  const merged: Settings = { ...DEFAULT_SETTINGS, ...saved };
+  // Migrate deprecated exemptPinned -> hibernatePinnedTabs
+  if (saved.exemptPinned !== undefined && saved.hibernatePinnedTabs === undefined) {
+    merged.hibernatePinnedTabs = !saved.exemptPinned;
+  }
+  return merged;
 }
 
 /**
@@ -54,42 +60,42 @@ export async function saveSettings(settings: Partial<Settings>): Promise<void> {
   const current = await getSettings();
   const updated: Settings = { ...current, ...settings };
 
-  return new Promise((resolve) => {
-    store.set({ [STORAGE_KEYS.SETTINGS]: updated }, () => {
-      resolve();
-    });
-  });
+  await store.set({ [STORAGE_KEYS.SETTINGS]: updated });
+}
+
+export interface PinnedTabEntry {
+  url: string;
+  index: number;
 }
 
 /**
- * Retrieve active pinned tab mappings (tabId as string -> baseline URL).
+ * Retrieve active pinned tab mappings (tabId as string -> PinnedTabEntry).
  */
-export async function getActivePinnedTabs(): Promise<Record<string, string>> {
+export async function getActivePinnedTabs(): Promise<Record<string, PinnedTabEntry>> {
   const store = getStorage();
   if (!store) return {};
 
-  return new Promise((resolve) => {
-    store.get(STORAGE_KEYS.ACTIVE_PINNED_TABS, (result) => {
-      resolve(result[STORAGE_KEYS.ACTIVE_PINNED_TABS] || {});
-    });
-  });
+  const result = await store.get(STORAGE_KEYS.ACTIVE_PINNED_TABS);
+  const raw = result[STORAGE_KEYS.ACTIVE_PINNED_TABS] || {};
+  const entries: Record<string, PinnedTabEntry> = {};
+  for (const [key, value] of Object.entries(raw)) {
+    // Migrate old string format (url only) to new { url, index } format
+    entries[key] = typeof value === "string" ? { url: value, index: 0 } : (value as PinnedTabEntry);
+  }
+  return entries;
 }
 
 /**
  * Update active pinned tabs mapping.
  */
-export async function saveActivePinnedTab(tabId: number, baselineUrl: string): Promise<void> {
+export async function saveActivePinnedTab(tabId: number, url: string, index: number): Promise<void> {
   const store = getStorage();
   if (!store) return;
 
   const mappings = await getActivePinnedTabs();
-  mappings[tabId.toString()] = baselineUrl;
+  mappings[tabId.toString()] = { url, index };
 
-  return new Promise((resolve) => {
-    store.set({ [STORAGE_KEYS.ACTIVE_PINNED_TABS]: mappings }, () => {
-      resolve();
-    });
-  });
+  await store.set({ [STORAGE_KEYS.ACTIVE_PINNED_TABS]: mappings });
 }
 
 /**
@@ -102,11 +108,7 @@ export async function removeActivePinnedTab(tabId: number): Promise<void> {
   const mappings = await getActivePinnedTabs();
   delete mappings[tabId.toString()];
 
-  return new Promise((resolve) => {
-    store.set({ [STORAGE_KEYS.ACTIVE_PINNED_TABS]: mappings }, () => {
-      resolve();
-    });
-  });
+  await store.set({ [STORAGE_KEYS.ACTIVE_PINNED_TABS]: mappings });
 }
 
 /**
@@ -116,9 +118,5 @@ export async function clearActivePinnedTabs(): Promise<void> {
   const store = getStorage();
   if (!store) return;
 
-  return new Promise((resolve) => {
-    store.remove(STORAGE_KEYS.ACTIVE_PINNED_TABS, () => {
-      resolve();
-    });
-  });
+  await store.remove(STORAGE_KEYS.ACTIVE_PINNED_TABS);
 }

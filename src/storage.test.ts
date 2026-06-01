@@ -7,43 +7,33 @@ import {
   removeActivePinnedTab,
   clearActivePinnedTabs,
   DEFAULT_SETTINGS,
+  type PinnedTabEntry,
 } from "./storage";
 
 // Mock chrome storage
 let mockStorageStore: Record<string, any> = {};
 
 const mockStorageLocal = {
-  get: vi.fn(
-    (
-      keys: string | string[] | Record<string, any>,
-      callback: (result: Record<string, any>) => void,
-    ) => {
-      const result: Record<string, any> = {};
-      if (typeof keys === "string") {
-        result[keys] = mockStorageStore[keys];
-      } else if (Array.isArray(keys)) {
-        keys.forEach((k) => {
-          result[k] = mockStorageStore[k];
-        });
-      } else if (typeof keys === "object") {
-        Object.keys(keys).forEach((k) => {
-          result[k] = mockStorageStore[k] !== undefined ? mockStorageStore[k] : keys[k];
-        });
-      }
-      callback(result);
-    },
-  ),
-  set: vi.fn((items: Record<string, any>, callback?: () => void) => {
-    Object.assign(mockStorageStore, items);
-    if (callback) callback();
+  get: vi.fn((keys: string | string[] | Record<string, any>) => {
+    const result: Record<string, any> = {};
+    const keyArray = typeof keys === "string" ? [keys] : Array.isArray(keys) ? keys : Object.keys(keys);
+
+    keyArray.forEach((k) => {
+      result[k] = mockStorageStore[k] !== undefined ? mockStorageStore[k] : (typeof keys === "object" && !Array.isArray(keys) ? keys[k] : undefined);
+    });
+    return Promise.resolve(result);
   }),
-  remove: vi.fn((keys: string | string[], callback?: () => void) => {
+  set: vi.fn((items: Record<string, any>) => {
+    Object.assign(mockStorageStore, items);
+    return Promise.resolve();
+  }),
+  remove: vi.fn((keys: string | string[]) => {
     if (typeof keys === "string") {
       delete mockStorageStore[keys];
     } else {
       keys.forEach((k) => delete mockStorageStore[k]);
     }
-    if (callback) callback();
+    return Promise.resolve();
   }),
 };
 
@@ -68,61 +58,77 @@ describe("Storage Module", () => {
   it("should save and retrieve custom settings", async () => {
     await saveSettings({
       hibernationTimeout: 45,
-      pinnedBaselines: ["https://github.com"],
       exceptionsList: ["slack.com", "spotify.com"],
       exemptAudible: false,
-      exemptPinned: false,
       exemptActiveOnlyFocused: true,
+      hibernateRegularTabs: false,
+      hibernatePinnedTabs: false,
+      persistPinnedTabs: false,
     });
 
     const settings = await getSettings();
     expect(settings.hibernationTimeout).toBe(45);
-    expect(settings.pinnedBaselines).toEqual(["https://github.com"]);
     expect(settings.exceptionsList).toEqual(["slack.com", "spotify.com"]);
     expect(settings.exemptAudible).toBe(false);
-    expect(settings.exemptPinned).toBe(false);
     expect(settings.exemptActiveOnlyFocused).toBe(true);
+    expect(settings.hibernateRegularTabs).toBe(false);
+    expect(settings.hibernatePinnedTabs).toBe(false);
+    expect(settings.persistPinnedTabs).toBe(false);
   });
 
   it("should patch partial settings correctly", async () => {
     await saveSettings({ hibernationTimeout: 60 });
     let settings = await getSettings();
     expect(settings.hibernationTimeout).toBe(60);
-    expect(settings.pinnedBaselines).toEqual([]);
     expect(settings.exceptionsList).toEqual([]);
     expect(settings.exemptAudible).toBe(true);
-    expect(settings.exemptPinned).toBe(false);
     expect(settings.exemptActiveOnlyFocused).toBe(false);
+    expect(settings.hibernateRegularTabs).toBe(true);
+    expect(settings.hibernatePinnedTabs).toBe(true);
+    expect(settings.persistPinnedTabs).toBe(true);
 
     await saveSettings({ exceptionsList: ["netflix.com"], exemptAudible: false });
     settings = await getSettings();
     expect(settings.hibernationTimeout).toBe(60);
     expect(settings.exceptionsList).toEqual(["netflix.com"]);
     expect(settings.exemptAudible).toBe(false);
-    expect(settings.exemptPinned).toBe(false);
+    expect(settings.hibernateRegularTabs).toBe(true);
+  });
+
+  it("should migrate deprecated exemptPinned to hibernatePinnedTabs", async () => {
+    // Simulate old storage with exemptPinned: true but no hibernatePinnedTabs
+    mockStorageStore["tabstasis_settings"] = { exemptPinned: true };
+    const settings = await getSettings();
+    expect(settings.hibernatePinnedTabs).toBe(false);
   });
 
   it("should handle active pinned tabs mapping", async () => {
     let active = await getActivePinnedTabs();
     expect(active).toEqual({});
 
-    await saveActivePinnedTab(123, "https://gmail.com");
+    await saveActivePinnedTab(123, "https://gmail.com", 0);
     active = await getActivePinnedTabs();
-    expect(active).toEqual({ "123": "https://gmail.com" });
+    expect(active).toEqual({ "123": { url: "https://gmail.com", index: 0 } });
 
-    await saveActivePinnedTab(456, "https://slack.com");
+    await saveActivePinnedTab(456, "https://slack.com", 2);
     active = await getActivePinnedTabs();
     expect(active).toEqual({
-      "123": "https://gmail.com",
-      "456": "https://slack.com",
+      "123": { url: "https://gmail.com", index: 0 },
+      "456": { url: "https://slack.com", index: 2 },
     });
 
     await removeActivePinnedTab(123);
     active = await getActivePinnedTabs();
-    expect(active).toEqual({ "456": "https://slack.com" });
+    expect(active).toEqual({ "456": { url: "https://slack.com", index: 2 } });
 
     await clearActivePinnedTabs();
     active = await getActivePinnedTabs();
     expect(active).toEqual({});
+  });
+
+  it("should migrate old string format to PinnedTabEntry", async () => {
+    mockStorageStore["tabstasis_active_pinned_tabs"] = { "99": "https://old.com" };
+    const active = await getActivePinnedTabs();
+    expect(active["99"]).toEqual<PinnedTabEntry>({ url: "https://old.com", index: 0 });
   });
 });
