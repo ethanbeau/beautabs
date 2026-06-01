@@ -138,13 +138,9 @@ async function renderFolder(folderId: string) {
 
     const children = await chrome.bookmarks.getChildren(folderId);
 
-    // Sort items: folders first, then files
+    // Sort items by their index-based order to allow mixing folders and bookmarks
     const sortedChildren = [...children].sort((a, b) => {
-      const aIsFolder = !a.url;
-      const bIsFolder = !b.url;
-      if (aIsFolder && !bIsFolder) return -1;
-      if (!aIsFolder && bIsFolder) return 1;
-      return (a.title || "").localeCompare(b.title || "");
+      return (a.index ?? 0) - (b.index ?? 0);
     });
 
     displayItems(sortedChildren);
@@ -297,17 +293,8 @@ function displayItems(items: chrome.bookmarks.BookmarkTreeNode[], isSearchResult
           if (targetNode && targetNode.length > 0) {
             const parentId = targetNode[0].parentId || currentFolderId;
             let targetIndex = targetNode[0].index ?? 0;
-
-            const draggedNode = await chrome.bookmarks.get(draggedId);
-            const isSameParent = draggedNode[0]?.parentId === parentId;
-            const currentIdx = draggedNode[0]?.index ?? -1;
-
             if (isBottom) {
               targetIndex += 1;
-            }
-
-            if (isSameParent && currentIdx !== -1 && currentIdx < targetIndex) {
-              targetIndex -= 1;
             }
 
             await chrome.bookmarks.move(draggedId, {
