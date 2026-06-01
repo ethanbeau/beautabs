@@ -29,6 +29,15 @@ async function build() {
       sourcemap: true,
       minify: !isWatch,
       logLevel: 'info',
+    },
+    {
+      entryPoints: ['src/sidepanel/sidepanel.ts'],
+      bundle: true,
+      outfile: 'dist/sidepanel/sidepanel.js',
+      format: 'esm',
+      sourcemap: true,
+      minify: !isWatch,
+      logLevel: 'info',
     }
   ];
 
@@ -36,6 +45,8 @@ async function build() {
     await copyFile('src/manifest.json', 'dist/manifest.json');
     await copyFile('src/options/options.html', 'dist/options/options.html');
     await copyFile('src/options/options.css', 'dist/options/options.css');
+    await copyFile('src/sidepanel/sidepanel.html', 'dist/sidepanel/sidepanel.html');
+    await copyFile('src/sidepanel/sidepanel.css', 'dist/sidepanel/sidepanel.css');
     await copyFile('src/icons/icon.png', 'dist/icons/icon.png');
   };
 

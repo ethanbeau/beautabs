@@ -362,6 +362,29 @@ textarea:focus {
   box-shadow: 0 0 0 2px var(--accent-glow);
 }
 
+.setting-select-wrapper {
+  width: 100%;
+}
+
+select {
+  width: 100%;
+  padding: 10px 12px;
+  background-color: var(--bg-tertiary);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-sm);
+  color: var(--text-primary);
+  font-family: inherit;
+  font-size: 0.9rem;
+  outline: none;
+  transition: var(--transition-smooth);
+  cursor: pointer;
+}
+
+select:focus {
+  border-color: var(--accent-color);
+  box-shadow: 0 0 0 2px var(--accent-glow);
+}
+
 .footer-actions {
   display: flex;
   gap: 12px;

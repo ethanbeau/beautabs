@@ -16,10 +16,16 @@ let mockStorageStore: Record<string, any> = {};
 const mockStorageLocal = {
   get: vi.fn((keys: string | string[] | Record<string, any>) => {
     const result: Record<string, any> = {};
-    const keyArray = typeof keys === "string" ? [keys] : Array.isArray(keys) ? keys : Object.keys(keys);
+    const keyArray =
+      typeof keys === "string" ? [keys] : Array.isArray(keys) ? keys : Object.keys(keys);
 
     keyArray.forEach((k) => {
-      result[k] = mockStorageStore[k] !== undefined ? mockStorageStore[k] : (typeof keys === "object" && !Array.isArray(keys) ? keys[k] : undefined);
+      result[k] =
+        mockStorageStore[k] !== undefined
+          ? mockStorageStore[k]
+          : typeof keys === "object" && !Array.isArray(keys)
+            ? keys[k]
+            : undefined;
     });
     return Promise.resolve(result);
   }),

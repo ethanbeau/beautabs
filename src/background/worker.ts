@@ -173,9 +173,13 @@ async function initializeAllTabs() {
     }
 
     // Get the active pinned mappings from the previous session
-    const previousActivePinned = cachedSettings.persistPinnedTabs ? await getActivePinnedTabs() : {};
+    const previousActivePinned = cachedSettings.persistPinnedTabs
+      ? await getActivePinnedTabs()
+      : {};
     console.log("Tab Stasis: Startup active pinned tabs from storage:", previousActivePinned);
-    const previousPinnedUrls = new Set(Object.values(previousActivePinned).map(e => normalizeUrl(e.url)));
+    const previousPinnedUrls = new Set(
+      Object.values(previousActivePinned).map((e) => normalizeUrl(e.url)),
+    );
     console.log(
       "Tab Stasis: Normalized previous pinned URLs to restore:",
       Array.from(previousPinnedUrls),
@@ -287,7 +291,10 @@ async function initializeAllTabs() {
                               return;
                             }
                             if (updatedTab && updatedTab.id) {
-                              newMappings[updatedTab.id.toString()] = { url: originalUrl, index: updatedTab.index };
+                              newMappings[updatedTab.id.toString()] = {
+                                url: originalUrl,
+                                index: updatedTab.index,
+                              };
                             }
                             resolve();
                           });
@@ -299,7 +306,10 @@ async function initializeAllTabs() {
                       }
                     });
                   } else {
-                    console.error("Failed to restore pinned tab:", chrome.runtime.lastError.message);
+                    console.error(
+                      "Failed to restore pinned tab:",
+                      chrome.runtime.lastError.message,
+                    );
                     resolve();
                   }
                   return;
@@ -307,7 +317,9 @@ async function initializeAllTabs() {
                 if (newTab && newTab.id) {
                   newMappings[newTab.id.toString()] = { url: originalUrl, index: newTab.index };
                   pendingRecreationDiscards.set(newTab.id, originalUrl);
-                  console.log(`Tab Stasis: Successfully restored tab ${newTab.id} -> ${originalUrl}`);
+                  console.log(
+                    `Tab Stasis: Successfully restored tab ${newTab.id} -> ${originalUrl}`,
+                  );
                 }
                 resolve();
               },
@@ -342,6 +354,56 @@ chrome.windows.onFocusChanged.addListener(() => updateAllTabAlarms());
 
 // Tab activated listener
 chrome.tabs.onActivated.addListener(() => updateAllTabAlarms());
+
+// Port tracking for bookmarks sidebar open state
+let sidePanelPort: chrome.runtime.Port | null = null;
+
+chrome.runtime.onConnect.addListener((port) => {
+  if (port.name === "sidepanel") {
+    sidePanelPort = port;
+    port.onDisconnect.addListener(() => {
+      sidePanelPort = null;
+      console.log("Tab Stasis: Side panel port disconnected (closed)");
+    });
+  }
+});
+
+// Keyboard shortcut command listener to toggle/open bookmarks sidebar
+chrome.commands.onCommand.addListener((command) => {
+  if (command === "open_bookmarks_sidebar") {
+    if (cachedSettings.enableSidebar === false) {
+      console.log("Tab Stasis: Bookmarks Sidebar is disabled in settings, ignoring command.");
+      return;
+    }
+
+    if (sidePanelPort) {
+      // Side panel is open. Post close request.
+      sidePanelPort.postMessage({ action: "close_sidebar" });
+      console.log("Tab Stasis: Requested side panel to close via keyboard shortcut");
+    } else {
+      // Side panel is closed. Open it synchronously inside user gesture callback.
+      chrome.windows.getCurrent((currentWindow) => {
+        if (chrome.runtime.lastError) {
+          console.error(
+            "Tab Stasis: Failed to get current window:",
+            chrome.runtime.lastError.message,
+          );
+          return;
+        }
+        if (currentWindow && currentWindow.id !== undefined) {
+          chrome.sidePanel
+            .open({ windowId: currentWindow.id })
+            .then(() => {
+              console.log("Tab Stasis: Opened side panel via keyboard shortcut");
+            })
+            .catch((err) => {
+              console.error("Tab Stasis: Failed to open side panel:", err);
+            });
+        }
+      });
+    }
+  }
+});
 
 // Synchronous cache update listeners
 chrome.tabs.onCreated.addListener((tab) => {
@@ -407,7 +469,9 @@ chrome.tabs.onReplaced.addListener(async (addedTabId, removedTabId) => {
       if (baselineEntry) {
         await removeActivePinnedTab(removedTabId);
         await saveActivePinnedTab(addedTabId, baselineEntry.url, baselineEntry.index);
-        console.log(`Tab Stasis: Migrated pinned tab baseline from ${removedTabId} to ${addedTabId}`);
+        console.log(
+          `Tab Stasis: Migrated pinned tab baseline from ${removedTabId} to ${addedTabId}`,
+        );
       }
     } catch (err) {
       console.error("Error migrating pinned tab on replace:", err);
@@ -424,7 +488,7 @@ chrome.tabs.onUpdated.addListener(async (tabId, changeInfo, tab) => {
         url: changeInfo.url,
         tabUrl: tab.url,
         pending: pendingRecreationDiscards.has(tabId),
-        discarded: tab.discarded
+        discarded: tab.discarded,
       });
     }
 
@@ -456,19 +520,28 @@ chrome.tabs.onUpdated.addListener(async (tabId, changeInfo, tab) => {
     // 3. Handle immediate discard for recreated pinned tabs
     if (pendingRecreationDiscards.has(tabId)) {
       const targetUrl = pendingRecreationDiscards.get(tabId);
-      
+
       // If the tab was discarded prematurely (e.g. by Chrome or another process)
       // and it doesn't have its URL yet, we might have an about:blank hibernation.
-      if (changeInfo.discarded === true && (!tab.url || tab.url === "" || tab.url === "about:blank")) {
-        console.warn(`Tab Stasis [Tab ${tabId}]: Prematurely discarded before URL was loaded! Target: ${targetUrl}`);
+      if (
+        changeInfo.discarded === true &&
+        (!tab.url || tab.url === "" || tab.url === "about:blank")
+      ) {
+        console.warn(
+          `Tab Stasis [Tab ${tabId}]: Prematurely discarded before URL was loaded! Target: ${targetUrl}`,
+        );
       }
 
       if (changeInfo.status === "complete") {
-        console.log(`Tab Stasis [Tab ${tabId}]: status=complete, targetUrl=${targetUrl}, currentUrl=${tab.url}`);
+        console.log(
+          `Tab Stasis [Tab ${tabId}]: status=complete, targetUrl=${targetUrl}, currentUrl=${tab.url}`,
+        );
 
         // Ensure the tab has navigated away from initial empty states before discarding
         if (tab.url && tab.url !== "" && tab.url !== "about:blank") {
-          console.log(`Tab Stasis [Tab ${tabId}]: URL is valid (${tab.url}), proceeding with discard.`);
+          console.log(
+            `Tab Stasis [Tab ${tabId}]: URL is valid (${tab.url}), proceeding with discard.`,
+          );
           pendingRecreationDiscards.delete(tabId);
           // Only discard if the user hasn't made it active in the meantime
           if (!tab.active && !tab.discarded) {
@@ -483,7 +556,9 @@ chrome.tabs.onUpdated.addListener(async (tabId, changeInfo, tab) => {
             }
           }
         } else {
-          console.log(`Tab Stasis [Tab ${tabId}]: URL is still empty or about:blank. Waiting for next update.`);
+          console.log(
+            `Tab Stasis [Tab ${tabId}]: URL is still empty or about:blank. Waiting for next update.`,
+          );
         }
       }
     }
@@ -513,25 +588,30 @@ chrome.tabs.onRemoved.addListener(async (tabId, removeInfo) => {
     const baselineEntry = activePinned[tabId.toString()];
     const baselineUrl = baselineEntry?.url;
     const baselineIndex = baselineEntry?.index ?? 0;
-    
+
     // Query actual tabs to see what Chrome thinks is left IN REAL TIME
     const actualRemainingTabs = await chrome.tabs.query({ windowId: windowId });
     // Filter for non-pinned tabs to see if there's anything else "real" left
-    const remainingNonPinned = actualRemainingTabs.filter(t => !t.pinned);
-    
+    const remainingNonPinned = actualRemainingTabs.filter((t) => !t.pinned);
+
     console.log(`Tab Stasis onRemoved [Tab ${tabId}]:`, {
       baselineUrl,
       isWindowClosing: removeInfo.isWindowClosing,
       actualRemainingCount: actualRemainingTabs.length,
       remainingNonPinnedCount: remainingNonPinned.length,
-      remainingPinnedCount: actualRemainingTabs.length - remainingNonPinned.length
+      remainingPinnedCount: actualRemainingTabs.length - remainingNonPinned.length,
     });
 
     // Bug fix: when the last non-pinned tab is closed and active pinned tabs remain,
     // activate a pinned tab so Chrome doesn't close the window. If all pinned tabs are
     // hibernated, close the window explicitly (no visible content to show).
-    if (!baselineUrl && !removeInfo.isWindowClosing && remainingNonPinned.length === 0 && actualRemainingTabs.length > 0) {
-      const activePinnedTab = actualRemainingTabs.find(t => t.pinned && !t.discarded);
+    if (
+      !baselineUrl &&
+      !removeInfo.isWindowClosing &&
+      remainingNonPinned.length === 0 &&
+      actualRemainingTabs.length > 0
+    ) {
+      const activePinnedTab = actualRemainingTabs.find((t) => t.pinned && !t.discarded);
       if (activePinnedTab && activePinnedTab.id !== undefined) {
         chrome.tabs.update(activePinnedTab.id, { active: true }).catch(console.error);
       } else {
@@ -552,8 +632,8 @@ chrome.tabs.onRemoved.addListener(async (tabId, removeInfo) => {
 
       // If no non-pinned tabs remain and all remaining pinned tabs are hibernated,
       // the user has closed the last visible tab — close the window instead of recreating.
-      const hasNonPinned = actualRemainingTabs.some(t => !t.pinned);
-      const hasActivePinned = actualRemainingTabs.some(t => t.pinned && !t.discarded);
+      const hasNonPinned = actualRemainingTabs.some((t) => !t.pinned);
+      const hasActivePinned = actualRemainingTabs.some((t) => t.pinned && !t.discarded);
       if (!hasNonPinned && !hasActivePinned) {
         console.log(
           `Tab Stasis: No visible tabs remain after closing ${baselineUrl}. Closing window.`,
@@ -569,7 +649,7 @@ chrome.tabs.onRemoved.addListener(async (tabId, removeInfo) => {
 
       // If the window only has hibernated/inactive pinned tabs left, open a New Tab Page as active
       // to prevent Chrome from forcing focus onto another inactive/hibernated pinned tab.
-      const hasActiveTab = actualRemainingTabs.some(t => t.active);
+      const hasActiveTab = actualRemainingTabs.some((t) => t.active);
       if (!hasActiveTab) {
         chrome.tabs.create({ windowId: removeInfo.windowId, active: true }, () => {
           chrome.tabs.query({ windowId: removeInfo.windowId }, (currentTabs) => {
@@ -618,10 +698,7 @@ chrome.tabs.onRemoved.addListener(async (tabId, removeInfo) => {
                     );
                     chrome.windows.create({ url: baselineUrl }, (newWindow) => {
                       if (chrome.runtime.lastError) {
-                        console.error(
-                          "Failed to create window:",
-                          chrome.runtime.lastError.message,
-                        );
+                        console.error("Failed to create window:", chrome.runtime.lastError.message);
                         return;
                       }
                       if (newWindow && newWindow.tabs && newWindow.tabs.length > 0) {
@@ -638,7 +715,11 @@ chrome.tabs.onRemoved.addListener(async (tabId, removeInfo) => {
                             if (updatedTab && updatedTab.id) {
                               pendingRecreationDiscards.set(updatedTab.id, baselineUrl);
                               removeActivePinnedTab(tabId).catch(console.error);
-                              saveActivePinnedTab(updatedTab.id, baselineUrl, updatedTab.index).catch(console.error);
+                              saveActivePinnedTab(
+                                updatedTab.id,
+                                baselineUrl,
+                                updatedTab.index,
+                              ).catch(console.error);
                             }
                           });
                         }
@@ -655,7 +736,9 @@ chrome.tabs.onRemoved.addListener(async (tabId, removeInfo) => {
                 if (retryTab && retryTab.id) {
                   pendingRecreationDiscards.set(retryTab.id, baselineUrl);
                   removeActivePinnedTab(tabId).catch(console.error);
-                  saveActivePinnedTab(retryTab.id, baselineUrl, retryTab.index).catch(console.error);
+                  saveActivePinnedTab(retryTab.id, baselineUrl, retryTab.index).catch(
+                    console.error,
+                  );
                 }
               },
             );

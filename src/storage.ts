@@ -7,6 +7,8 @@ export interface Settings {
   hibernateRegularTabs: boolean; // whether non-pinned tabs are subject to hibernation timeout
   hibernatePinnedTabs: boolean; // whether pinned tabs are subject to hibernation timeout
   persistPinnedTabs: boolean; // whether closed pinned tabs are recreated to persist across sessions
+  sidebarRootFolderId: string; // the root folder ID for the Bookmarks Sidebar
+  enableSidebar: boolean; // whether the Bookmarks Sidebar feature is enabled
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -18,6 +20,8 @@ export const DEFAULT_SETTINGS: Settings = {
   hibernateRegularTabs: true,
   hibernatePinnedTabs: true,
   persistPinnedTabs: true,
+  sidebarRootFolderId: "0",
+  enableSidebar: true,
 };
 
 const STORAGE_KEYS = {
@@ -88,7 +92,11 @@ export async function getActivePinnedTabs(): Promise<Record<string, PinnedTabEnt
 /**
  * Update active pinned tabs mapping.
  */
-export async function saveActivePinnedTab(tabId: number, url: string, index: number): Promise<void> {
+export async function saveActivePinnedTab(
+  tabId: number,
+  url: string,
+  index: number,
+): Promise<void> {
   const store = getStorage();
   if (!store) return;
 

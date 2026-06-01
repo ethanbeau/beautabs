@@ -8,6 +8,8 @@ let originalExemptActiveFocused: boolean = false;
 let originalHibernateRegular: boolean = true;
 let originalHibernatePinned: boolean = true;
 let originalPersistPinned: boolean = true;
+let originalSidebarRootFolderId: string = "0";
+let originalEnableSidebar: boolean = true;
 
 // DOM Elements
 const timeoutInput = document.getElementById("timeout-input") as HTMLInputElement;
@@ -19,10 +21,15 @@ const exemptAudibleInput = document.getElementById("exempt-audible-input") as HT
 const exemptActiveFocusedInput = document.getElementById(
   "exempt-active-focused-input",
 ) as HTMLInputElement;
-const hibernateRegularInput = document.getElementById("hibernate-regular-input") as HTMLInputElement;
+const hibernateRegularInput = document.getElementById(
+  "hibernate-regular-input",
+) as HTMLInputElement;
 const hibernatePinnedInput = document.getElementById("hibernate-pinned-input") as HTMLInputElement;
 const persistPinnedInput = document.getElementById("persist-pinned-input") as HTMLInputElement;
 const exceptionsInput = document.getElementById("exceptions-input") as HTMLTextAreaElement;
+const sidebarRootSelect = document.getElementById("sidebar-root-select") as HTMLSelectElement;
+const enableSidebarInput = document.getElementById("enable-sidebar-input") as HTMLInputElement;
+const sidebarRootSection = document.getElementById("sidebar-root-section") as HTMLDivElement;
 
 // Helper to show status message
 function showStatus(text: string, type: "success" | "error") {
@@ -59,6 +66,8 @@ function checkIfChanged() {
   const currentHibernatePinned = hibernatePinnedInput.checked;
   const currentPersistPinned = persistPinnedInput.checked;
   const currentExceptions = getExceptionsFromInput();
+  const currentSidebarRootFolderId = sidebarRootSelect.value;
+  const currentEnableSidebar = enableSidebarInput.checked;
 
   const hasChanged =
     currentTimeout !== originalTimeout ||
@@ -67,12 +76,75 @@ function checkIfChanged() {
     currentHibernateRegular !== originalHibernateRegular ||
     currentHibernatePinned !== originalHibernatePinned ||
     currentPersistPinned !== originalPersistPinned ||
+    currentSidebarRootFolderId !== originalSidebarRootFolderId ||
+    currentEnableSidebar !== originalEnableSidebar ||
     !arraysEqual(currentExceptions, originalExceptions);
 
   saveBtn.disabled = !hasChanged;
 }
 
 // Pinned Baselines list rendered dynamically in background, no longer configured manually
+
+interface FolderOption {
+  id: string;
+  title: string;
+}
+
+function collectFolders(
+  nodes: chrome.bookmarks.BookmarkTreeNode[],
+  list: FolderOption[],
+  depth = 0,
+) {
+  nodes.forEach((node) => {
+    if (!node.url) {
+      // It's a folder
+      const prefix = "\u00A0\u00A0".repeat(depth);
+      let title = node.title;
+      if (node.id === "0") {
+        title = "All Bookmarks (Root)";
+      } else if (!title) {
+        title = `Folder ${node.id}`;
+      }
+      list.push({
+        id: node.id,
+        title: prefix + title,
+      });
+      if (node.children) {
+        collectFolders(node.children, list, depth + 1);
+      }
+    }
+  });
+}
+
+async function populateFoldersDropdown() {
+  try {
+    const tree = await chrome.bookmarks.getTree();
+    const folders: FolderOption[] = [];
+    collectFolders(tree, folders);
+
+    sidebarRootSelect.innerHTML = "";
+    folders.forEach((f) => {
+      const option = document.createElement("option");
+      option.value = f.id;
+      option.textContent = f.title;
+      sidebarRootSelect.appendChild(option);
+    });
+  } catch (error) {
+    console.error("Failed to fetch bookmark folders:", error);
+    sidebarRootSelect.innerHTML = `
+      <option value="0">All Bookmarks (Root)</option>
+      <option value="1">Bookmarks Bar</option>
+      <option value="2">Other Bookmarks</option>
+      <option value="3">Mobile Bookmarks</option>
+    `;
+  }
+}
+
+function toggleSidebarRootVisibility(enabled: boolean) {
+  if (sidebarRootSection) {
+    sidebarRootSection.style.display = enabled ? "block" : "none";
+  }
+}
 
 // Load current configuration
 async function loadConfig() {
@@ -85,6 +157,8 @@ async function loadConfig() {
     originalHibernateRegular = settings.hibernateRegularTabs;
     originalHibernatePinned = settings.hibernatePinnedTabs;
     originalPersistPinned = settings.persistPinnedTabs;
+    originalSidebarRootFolderId = settings.sidebarRootFolderId || "0";
+    originalEnableSidebar = settings.enableSidebar !== false;
 
     timeoutInput.value = originalTimeout.toString();
     exemptAudibleInput.checked = originalExemptAudible;
@@ -93,7 +167,13 @@ async function loadConfig() {
     hibernatePinnedInput.checked = originalHibernatePinned;
     persistPinnedInput.checked = originalPersistPinned;
     exceptionsInput.value = originalExceptions.join("\n");
+    enableSidebarInput.checked = originalEnableSidebar;
 
+    // Load dropdown folders first
+    await populateFoldersDropdown();
+    sidebarRootSelect.value = originalSidebarRootFolderId;
+
+    toggleSidebarRootVisibility(originalEnableSidebar);
     checkIfChanged();
   } catch (error) {
     console.error("Failed to load settings", error);
@@ -118,6 +198,8 @@ async function saveConfig() {
   const hibernateRegularTabs = hibernateRegularInput.checked;
   const hibernatePinnedTabs = hibernatePinnedInput.checked;
   const persistPinnedTabs = persistPinnedInput.checked;
+  const sidebarRootFolderId = sidebarRootSelect.value;
+  const enableSidebar = enableSidebarInput.checked;
 
   try {
     await saveSettings({
@@ -128,6 +210,8 @@ async function saveConfig() {
       hibernateRegularTabs,
       hibernatePinnedTabs,
       persistPinnedTabs,
+      sidebarRootFolderId,
+      enableSidebar,
     });
 
     // Update originals to prevent unsaved changes state after save
@@ -138,6 +222,8 @@ async function saveConfig() {
     originalHibernateRegular = hibernateRegularTabs;
     originalHibernatePinned = hibernatePinnedTabs;
     originalPersistPinned = persistPinnedTabs;
+    originalSidebarRootFolderId = sidebarRootFolderId;
+    originalEnableSidebar = enableSidebar;
 
     checkIfChanged();
     showStatus("Configurations saved successfully!", "success");
@@ -174,6 +260,12 @@ exemptActiveFocusedInput.addEventListener("change", checkIfChanged);
 hibernateRegularInput.addEventListener("change", checkIfChanged);
 hibernatePinnedInput.addEventListener("change", checkIfChanged);
 persistPinnedInput.addEventListener("change", checkIfChanged);
+sidebarRootSelect.addEventListener("change", checkIfChanged);
+
+enableSidebarInput.addEventListener("change", () => {
+  toggleSidebarRootVisibility(enableSidebarInput.checked);
+  checkIfChanged();
+});
 
 // baseline event listeners removed
 
