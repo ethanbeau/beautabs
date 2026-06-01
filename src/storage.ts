@@ -9,6 +9,14 @@ export interface Settings {
   persistPinnedTabs: boolean; // whether closed pinned tabs are recreated to persist across sessions
   sidebarRootFolderId: string; // the root folder ID for the Bookmarks Sidebar
   enableSidebar: boolean; // whether the Bookmarks Sidebar feature is enabled
+  themeAccent: string; // primary accent color (hex)
+  themeBgLight: string; // light mode background color (hex)
+  themeBgDark: string; // dark mode background color (hex)
+  hibernateOnlyOnBattery: boolean; // suspend hibernation when plugged in
+  sidebarSearchAutoFocus: boolean; // auto-focus search bar when sidebar opens
+  sidebarShowFavicons: boolean; // show favicons in the sidebar bookmark items
+  themeMode: "system" | "light" | "dark"; // theme color scheme preference
+  themeFontSize: "small" | "medium" | "large"; // layout font size setting
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -22,6 +30,14 @@ export const DEFAULT_SETTINGS: Settings = {
   persistPinnedTabs: true,
   sidebarRootFolderId: "0",
   enableSidebar: true,
+  themeAccent: "#f59f00",
+  themeBgLight: "#f7f7f7",
+  themeBgDark: "#121212",
+  hibernateOnlyOnBattery: false,
+  sidebarSearchAutoFocus: true,
+  sidebarShowFavicons: true,
+  themeMode: "system",
+  themeFontSize: "medium",
 };
 
 const STORAGE_KEYS = {

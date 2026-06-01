@@ -1,3 +1,5 @@
+import { applyTheme } from "../theme";
+
 interface BreadcrumbItem {
   id: string;
   title: string;
@@ -6,6 +8,7 @@ interface BreadcrumbItem {
 // State management
 let rootFolderId = "0"; // Customizable Root folder ID
 let currentFolderId = "0"; // Current folder ID
+let sidebarShowFavicons = true; // Flag to show website favicons
 const folderHistory: BreadcrumbItem[] = [];
 
 // DOM Elements
@@ -132,17 +135,23 @@ function displayItems(items: chrome.bookmarks.BookmarkTreeNode[], isSearchResult
       element.href = item.url;
       element.target = "_blank";
 
-      const faviconImg = document.createElement("img");
-      faviconImg.src = getFaviconUrl(item.url);
-      faviconImg.alt = "";
+      if (sidebarShowFavicons) {
+        const faviconImg = document.createElement("img");
+        faviconImg.src = getFaviconUrl(item.url);
+        faviconImg.alt = "";
 
-      // Fallback if image fails to load
-      faviconImg.addEventListener("error", () => {
+        // Fallback if image fails to load
+        faviconImg.addEventListener("error", () => {
+          iconSpan.innerHTML = FALLBACK_PAGE_SVG;
+          iconSpan.classList.add("fallback");
+        });
+
+        iconSpan.appendChild(faviconImg);
+      } else {
         iconSpan.innerHTML = FALLBACK_PAGE_SVG;
         iconSpan.classList.add("fallback");
-      });
-
-      iconSpan.appendChild(faviconImg);
+      }
+      
       element.appendChild(iconSpan);
       element.appendChild(titleSpan);
 
@@ -263,6 +272,16 @@ async function initializeSidebar() {
       return;
     }
     rootFolderId = settings.sidebarRootFolderId || "0";
+    sidebarShowFavicons = settings.sidebarShowFavicons !== false;
+
+    // Apply theme dynamic configurations
+    applyTheme({
+      themeAccent: settings.themeAccent,
+      themeBgLight: settings.themeBgLight,
+      themeBgDark: settings.themeBgDark,
+      themeMode: settings.themeMode,
+      themeFontSize: settings.themeFontSize,
+    });
 
     // Populate folder history
     folderHistory.length = 0; // Clear it
@@ -282,6 +301,13 @@ async function initializeSidebar() {
         folderHistory.push({ id: rootFolderId, title: "Bookmarks" });
       }
       renderFolder(rootFolderId);
+    }
+
+    // Auto-focus search bar when sidebar opens
+    if (settings.sidebarSearchAutoFocus !== false) {
+      setTimeout(() => {
+        searchInput.focus();
+      }, 100);
     }
   } catch (error) {
     console.error("Failed to initialize sidepanel:", error);
@@ -320,9 +346,22 @@ chrome.storage.onChanged.addListener((changes, areaName) => {
       window.close();
       return;
     }
+    // Apply updated theme colors
+    applyTheme({
+      themeAccent: settings.themeAccent,
+      themeBgLight: settings.themeBgLight,
+      themeBgDark: settings.themeBgDark,
+      themeMode: settings.themeMode,
+      themeFontSize: settings.themeFontSize,
+    });
+
+    sidebarShowFavicons = settings.sidebarShowFavicons !== false;
+
     const newRootId = settings.sidebarRootFolderId || "0";
     if (newRootId !== rootFolderId) {
       initializeSidebar();
+    } else {
+      renderFolder(currentFolderId);
     }
   }
 });
