@@ -1,7 +1,11 @@
-import { getSettings } from "../../storage";
+import type { Settings } from "../../storage";
 
-export async function handleNewTabRedirect(tabId: number, url?: string, pendingUrl?: string) {
-  const settings = await getSettings();
+export async function handleNewTabRedirect(
+  tabId: number,
+  settings: Settings,
+  url?: string,
+  pendingUrl?: string,
+) {
   if (!settings.newTabEnabled) return;
 
   const targetUrl = url || pendingUrl;

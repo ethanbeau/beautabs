@@ -578,14 +578,6 @@ function showContextMenu(e: MouseEvent, item: chrome.bookmarks.BookmarkTreeNode)
   selectedNodeId = item.id;
   selectedNodeUrl = item.url || null;
   selectedNodeTitle = item.title || "";
-  customContextMenu.style.display = "block";
-  customContextMenu.style.left = `${e.clientX}px`;
-  customContextMenu.style.top = `${e.clientY}px`;
-  const rect = customContextMenu.getBoundingClientRect();
-  if (rect.right > window.innerWidth)
-    customContextMenu.style.left = `${window.innerWidth - rect.width - 10}px`;
-  if (rect.bottom > window.innerHeight)
-    customContextMenu.style.top = `${window.innerHeight - rect.height - 10}px`;
   const isBookmark = !!item.url;
   ctxOpenNewTab.style.display = isBookmark ? "block" : "none";
   ctxOpenIncognito.style.display = isBookmark ? "block" : "none";
@@ -593,4 +585,11 @@ function showContextMenu(e: MouseEvent, item: chrome.bookmarks.BookmarkTreeNode)
   ctxCopyMarkdown.style.display = isBookmark ? "block" : "none";
   ctxCustomizeFolder.style.display = isBookmark ? "none" : "block";
   ctxSep1.style.display = isBookmark ? "block" : "none";
+  // Measure with visibility:hidden to avoid a reposition flash
+  customContextMenu.style.visibility = "hidden";
+  customContextMenu.style.display = "block";
+  const rect = customContextMenu.getBoundingClientRect();
+  customContextMenu.style.left = `${Math.min(e.clientX, window.innerWidth - rect.width - 8)}px`;
+  customContextMenu.style.top = `${Math.min(e.clientY, window.innerHeight - rect.height - 8)}px`;
+  customContextMenu.style.visibility = "";
 }

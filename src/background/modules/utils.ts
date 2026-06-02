@@ -7,7 +7,7 @@ export function getAlarmName(tabId: number): string {
 export function getTabIdFromAlarmName(name: string): number | null {
   if (name.startsWith(ALARM_PREFIX)) {
     const id = parseInt(name.substring(ALARM_PREFIX.length), 10);
-    return id;
+    return isNaN(id) ? null : id;
   }
   return null;
 }

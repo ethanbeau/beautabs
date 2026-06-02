@@ -109,36 +109,32 @@ export async function updateTabAlarmsByIds(tabIds: number[], force = false) {
 
 let updateAlarmsTimer: ReturnType<typeof setTimeout> | null = null;
 
+async function performAllAlarmUpdates(force: boolean) {
+  try {
+    const tabs = await chrome.tabs.query({});
+    const focusedId = lastFocusedWindowId;
+    await Promise.all(tabs.map((tab) => updateTabAlarm(tab, focusedId, force)));
+  } catch (error) {
+    console.error("Error updating all tab alarms:", error);
+  }
+}
+
 /**
- * Batch update alarms for all tabs, minimizing window API calls.
+ * Batch update alarms for all tabs.
+ * force=true: awaitable immediate update (e.g. when settings change).
+ * force=false: debounced fire-and-forget (e.g. on focus/activation events).
  */
 export async function updateAllTabAlarms(force = false) {
-  // If we only care about the focused window's active tab, and focus hasn't changed,
-  // we might be able to skip a full scan. But for simplicity and correctness when
-  // settings change, we keep the full scan option but allow selective triggers.
-
   if (updateAlarmsTimer) {
     clearTimeout(updateAlarmsTimer);
     updateAlarmsTimer = null;
   }
-
-  const performUpdate = async () => {
-    try {
-      const tabs = await chrome.tabs.query({});
-      const focusedId = lastFocusedWindowId;
-
-      // Update all alarms in parallel
-      await Promise.all(tabs.map((tab) => updateTabAlarm(tab, focusedId, force)));
-    } catch (error) {
-      console.error("Error updating all tab alarms:", error);
-    } finally {
-      updateAlarmsTimer = null;
-    }
-  };
-
   if (force) {
-    await performUpdate();
+    await performAllAlarmUpdates(true);
   } else {
-    updateAlarmsTimer = setTimeout(performUpdate, 150);
+    updateAlarmsTimer = setTimeout(() => {
+      performAllAlarmUpdates(false).catch(console.error);
+      updateAlarmsTimer = null;
+    }, 150);
   }
 }

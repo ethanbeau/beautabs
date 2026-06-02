@@ -49,7 +49,6 @@ const dialogCancelBtn = document.getElementById("dialog-cancel-btn") as HTMLButt
 const customContextMenu = document.getElementById("custom-context-menu") as HTMLDivElement;
 const ctxOpenNewTab = document.getElementById("ctx-open-new-tab") as HTMLButtonElement;
 const ctxOpenIncognito = document.getElementById("ctx-open-incognito") as HTMLButtonElement;
-const ctxOpenProfile = document.getElementById("ctx-open-profile") as HTMLButtonElement;
 const ctxCopyUrl = document.getElementById("ctx-copy-url") as HTMLButtonElement;
 const ctxCopyMarkdown = document.getElementById("ctx-copy-markdown") as HTMLButtonElement;
 const ctxEditItem = document.getElementById("ctx-edit-item") as HTMLButtonElement;
@@ -308,7 +307,6 @@ function showContextMenu(e: MouseEvent, item: chrome.bookmarks.BookmarkTreeNode)
   const isBookmark = !!item.url;
   ctxOpenNewTab.style.display = isBookmark ? "block" : "none";
   ctxOpenIncognito.style.display = isBookmark ? "block" : "none";
-  ctxOpenProfile.style.display = isBookmark ? "block" : "none";
   ctxCopyUrl.style.display = isBookmark ? "block" : "none";
   ctxCopyMarkdown.style.display = isBookmark ? "block" : "none";
   ctxCustomizeFolder.style.display = isBookmark ? "none" : "block";

@@ -18,7 +18,6 @@ let originalThemeAccent: string = "#f59f00";
 let originalThemeBgLight: string = "#f7f7f7";
 let originalThemeBgDark: string = "#121212";
 
-let originalHibernateOnlyOnBattery: boolean = false;
 let originalSidebarSearchAutoFocus: boolean = true;
 let originalSidebarShowFavicons: boolean = true;
 let originalThemeMode: "system" | "light" | "dark" = "system";
@@ -49,9 +48,6 @@ const hibernateRegularInput = document.getElementById(
   "hibernate-regular-input",
 ) as HTMLInputElement;
 const hibernatePinnedInput = document.getElementById("hibernate-pinned-input") as HTMLInputElement;
-const hibernateOnlyOnBatteryInput = document.getElementById(
-  "hibernate-only-on-battery-input",
-) as HTMLInputElement;
 const persistPinnedInput = document.getElementById("persist-pinned-input") as HTMLInputElement;
 const exceptionsInput = document.getElementById("exceptions-input") as HTMLTextAreaElement;
 const sidebarRootSelect = document.getElementById("sidebar-root-select") as HTMLSelectElement;
@@ -165,7 +161,6 @@ function checkIfChanged() {
   const currentExemptActiveFocused = exemptActiveFocusedInput.checked;
   const currentHibernateRegular = hibernateRegularInput.checked;
   const currentHibernatePinned = hibernatePinnedInput.checked;
-  const currentHibernateOnlyOnBattery = hibernateOnlyOnBatteryInput.checked;
   const currentPersistPinned = persistPinnedInput.checked;
   const currentExceptions = getExceptionsFromInput();
   const currentSidebarRootFolderId = sidebarRootSelect.value;
@@ -194,7 +189,6 @@ function checkIfChanged() {
     currentExemptActiveFocused !== originalExemptActiveFocused ||
     currentHibernateRegular !== originalHibernateRegular ||
     currentHibernatePinned !== originalHibernatePinned ||
-    currentHibernateOnlyOnBattery !== originalHibernateOnlyOnBattery ||
     currentPersistPinned !== originalPersistPinned ||
     currentSidebarRootFolderId !== originalSidebarRootFolderId ||
     currentEnableSidebar !== originalEnableSidebar ||
@@ -328,7 +322,6 @@ async function loadConfig() {
     originalThemeBgLight = settings.themeBgLight || "#f7f7f7";
     originalThemeBgDark = settings.themeBgDark || "#121212";
 
-    originalHibernateOnlyOnBattery = settings.hibernateOnlyOnBattery || false;
     originalSidebarSearchAutoFocus = settings.sidebarSearchAutoFocus !== false;
     originalSidebarShowFavicons = settings.sidebarShowFavicons !== false;
     originalThemeMode = settings.themeMode || "system";
@@ -350,7 +343,6 @@ async function loadConfig() {
     exemptActiveFocusedInput.checked = originalExemptActiveFocused;
     hibernateRegularInput.checked = originalHibernateRegular;
     hibernatePinnedInput.checked = originalHibernatePinned;
-    hibernateOnlyOnBatteryInput.checked = originalHibernateOnlyOnBattery;
     persistPinnedInput.checked = originalPersistPinned;
     exceptionsInput.value = originalExceptions.join("\n");
     enableSidebarInput.checked = originalEnableSidebar;
@@ -428,7 +420,6 @@ async function saveConfig() {
   const exemptActiveOnlyFocused = exemptActiveFocusedInput.checked;
   const hibernateRegularTabs = hibernateRegularInput.checked;
   const hibernatePinnedTabs = hibernatePinnedInput.checked;
-  const hibernateOnlyOnBattery = hibernateOnlyOnBatteryInput.checked;
   const persistPinnedTabs = persistPinnedInput.checked;
   const sidebarRootFolderId = sidebarRootSelect.value;
   const enableSidebar = enableSidebarInput.checked;
@@ -464,7 +455,6 @@ async function saveConfig() {
       themeAccent,
       themeBgLight,
       themeBgDark,
-      hibernateOnlyOnBattery,
       sidebarSearchAutoFocus,
       sidebarShowFavicons,
       themeMode,
@@ -488,7 +478,6 @@ async function saveConfig() {
     originalExemptActiveFocused = exemptActiveOnlyFocused;
     originalHibernateRegular = hibernateRegularTabs;
     originalHibernatePinned = hibernatePinnedTabs;
-    originalHibernateOnlyOnBattery = hibernateOnlyOnBattery;
     originalPersistPinned = persistPinnedTabs;
     originalSidebarRootFolderId = sidebarRootFolderId;
     originalEnableSidebar = enableSidebar;
@@ -763,7 +752,6 @@ exemptAudibleInput.addEventListener("change", checkIfChanged);
 exemptActiveFocusedInput.addEventListener("change", checkIfChanged);
 hibernateRegularInput.addEventListener("change", checkIfChanged);
 hibernatePinnedInput.addEventListener("change", checkIfChanged);
-hibernateOnlyOnBatteryInput.addEventListener("change", checkIfChanged);
 persistPinnedInput.addEventListener("change", checkIfChanged);
 sidebarRootSelect.addEventListener("change", checkIfChanged);
 sidebarSearchAutoFocusInput.addEventListener("change", checkIfChanged);

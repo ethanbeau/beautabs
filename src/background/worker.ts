@@ -14,6 +14,7 @@ import {
   pendingRecreationDiscards,
   restoreState,
   debouncedPersistState,
+  lastFocusedWindowId,
   setLastFocusedWindowId,
 } from "./modules/state";
 import { updateTabAlarm, updateAllTabAlarms, updateTabAlarmsByIds } from "./modules/hibernation";
@@ -170,23 +171,31 @@ chrome.storage.onChanged.addListener((changes, area) => {
 });
 
 chrome.windows.onFocusChanged.addListener((windowId) => {
+  const previousWindowId = lastFocusedWindowId;
   setLastFocusedWindowId(windowId);
   if (cachedSettings.exemptActiveOnlyFocused) {
-    updateAllTabAlarms();
+    // Only update tabs in the two affected windows rather than a full scan
+    const tabIdsToUpdate: number[] = [];
+    if (previousWindowId !== undefined) {
+      const prevTabs = windowTabsMap.get(previousWindowId);
+      if (prevTabs) tabIdsToUpdate.push(...prevTabs);
+    }
+    if (windowId !== chrome.windows.WINDOW_ID_NONE) {
+      const newTabs = windowTabsMap.get(windowId);
+      if (newTabs) tabIdsToUpdate.push(...newTabs);
+    }
+    if (tabIdsToUpdate.length > 0) updateTabAlarmsByIds(tabIdsToUpdate);
+    else updateAllTabAlarms();
   }
 });
 
 chrome.tabs.onActivated.addListener((activeInfo) => {
-  if (cachedSettings.exemptActiveOnlyFocused) {
-    updateAllTabAlarms();
+  // Always scope to the active window — isTabExempt handles exemptActiveOnlyFocused per-tab
+  const windowTabs = windowTabsMap.get(activeInfo.windowId);
+  if (windowTabs) {
+    updateTabAlarmsByIds(Array.from(windowTabs));
   } else {
-    // Update all tabs in the active window to ensure the previously active tab gets its alarm started
-    const windowTabs = windowTabsMap.get(activeInfo.windowId);
-    if (windowTabs) {
-      updateTabAlarmsByIds(Array.from(windowTabs));
-    } else {
-      updateTabAlarmsByIds([activeInfo.tabId]);
-    }
+    updateTabAlarmsByIds([activeInfo.tabId]);
   }
 });
 

@@ -2,6 +2,7 @@ import {
   getActivePinnedTabs,
   saveActivePinnedTab,
   removeActivePinnedTab,
+  DEFAULT_SETTINGS,
   type Settings,
 } from "../../storage";
 import {
@@ -14,7 +15,7 @@ import { updateTabAlarm, setCachedSettings, isTabExempt } from "./hibernation";
 import { getAlarmName, getTabIdFromAlarmName } from "./utils";
 import { handleNewTabRedirect } from "./navigation";
 
-let cachedSettings: Settings;
+let cachedSettings: Settings = DEFAULT_SETTINGS;
 
 export async function initializeLifecycle(settings: Settings) {
   cachedSettings = settings;
@@ -35,7 +36,7 @@ export async function handleTabCreated(tab: chrome.tabs.Tab) {
       discarded: tab.discarded || false,
       windowId: tab.windowId,
     });
-    handleNewTabRedirect(tab.id, tab.url, tab.pendingUrl);
+    handleNewTabRedirect(tab.id, cachedSettings, tab.url, tab.pendingUrl);
     debouncedPersistState();
   }
 }
@@ -52,7 +53,7 @@ export async function handleTabUpdated(
       windowId: tab.windowId,
     });
 
-    if (changeInfo.url) handleNewTabRedirect(tabId, changeInfo.url);
+    if (changeInfo.url) handleNewTabRedirect(tabId, cachedSettings, changeInfo.url);
 
     if (changeInfo.pinned !== undefined || changeInfo.url !== undefined) {
       if (

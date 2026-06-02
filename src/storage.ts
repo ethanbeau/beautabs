@@ -11,7 +11,6 @@ export interface Settings {
   themeAccent: string; // primary accent color (hex)
   themeBgLight: string; // light mode background color (hex)
   themeBgDark: string; // dark mode background color (hex)
-  hibernateOnlyOnBattery: boolean; // suspend hibernation when plugged in
   sidebarSearchAutoFocus: boolean; // auto-focus search bar when sidebar opens
   sidebarShowFavicons: boolean; // show favicons in the sidebar bookmark items
   themeMode: "system" | "light" | "dark"; // theme color preference
@@ -41,7 +40,6 @@ export const DEFAULT_SETTINGS: Settings = {
   themeAccent: "#f59f00",
   themeBgLight: "#f7f7f7",
   themeBgDark: "#121212",
-  hibernateOnlyOnBattery: false,
   sidebarSearchAutoFocus: true,
   sidebarShowFavicons: true,
   themeMode: "system",
