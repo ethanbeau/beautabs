@@ -260,17 +260,17 @@ async function performSearch() {
 async function initializeSidebar() {
   try {
     const result = await chrome.storage.local.get([
-      "tabstasis_settings",
-      "tabstasis_folder_customizations",
+      "beautabs_settings",
+      "beautabs_folder_customizations",
     ]);
-    const settings = result.tabstasis_settings || {};
+    const settings = result.beautabs_settings || {};
     if (settings.enableSidebar === false) {
       window.close();
       return;
     }
     rootFolderId = settings.sidebarRootFolderId || "0";
     sidebarShowFavicons = settings.sidebarShowFavicons !== false;
-    folderCustomizations = result.tabstasis_folder_customizations || {};
+    folderCustomizations = result.beautabs_folder_customizations || {};
     applySharedTheme(settings);
     folderHistory.length = 0;
     if (rootFolderId === "0") {
@@ -632,12 +632,12 @@ shortcutLinkBtn.addEventListener("click", () =>
 
 chrome.storage.onChanged.addListener(async (changes, area) => {
   if (area === "local") {
-    if (changes.tabstasis_folder_customizations) {
-      folderCustomizations = changes.tabstasis_folder_customizations.newValue || {};
+    if (changes.beautabs_folder_customizations) {
+      folderCustomizations = changes.beautabs_folder_customizations.newValue || {};
       renderFolder(currentFolderId);
     }
-    if (changes.tabstasis_settings) {
-      const s = changes.tabstasis_settings.newValue || {};
+    if (changes.beautabs_settings) {
+      const s = changes.beautabs_settings.newValue || {};
       if (s.enableSidebar === false) {
         window.close();
         return;

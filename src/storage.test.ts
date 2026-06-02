@@ -120,7 +120,7 @@ describe("Storage Module", () => {
 
   it("should migrate deprecated exemptPinned to hibernatePinnedTabs", async () => {
     // Simulate old storage with exemptPinned: true but no hibernatePinnedTabs
-    mockStorageStore["tabstasis_settings"] = { exemptPinned: true };
+    mockStorageStore["beautabs_settings"] = { exemptPinned: true };
     const settings = await getSettings();
     expect(settings.hibernatePinnedTabs).toBe(false);
   });
@@ -146,7 +146,7 @@ describe("Storage Module", () => {
   });
 
   it("should migrate old string format to PinnedTabEntry", async () => {
-    mockStorageStore["tabstasis_active_pinned_tabs"] = { "99": "https://old.com" };
+    mockStorageStore["beautabs_active_pinned_tabs"] = { "99": "https://old.com" };
     const active = await getActivePinnedTabs();
     expect(active["99"]).toEqual<PinnedTabEntry>({ url: "https://old.com", index: 0 });
   });

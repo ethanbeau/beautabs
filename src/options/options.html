@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Tab Stasis Settings</title>
+    <title>beautabs settings</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
@@ -18,15 +18,140 @@
       <aside class="settings-sidebar">
         <header class="sidebar-header">
           <div class="logo-row">
-            <svg class="logo-icon" viewBox="0 0 24 24" width="24" height="24">
-              <path
-                fill="currentColor"
-                d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-6h2v6zm0-8h-2V7h2v2z"
+            <svg
+              class="logo-icon"
+              xmlns="http://www.w3.org/2000/svg"
+              viewBox="0 0 128 128"
+              width="24"
+              height="24"
+            >
+              <defs>
+                <filter id="wavy-opts" x="-25%" y="-25%" width="150%" height="150%">
+                  <feTurbulence
+                    type="fractalNoise"
+                    baseFrequency="0.055"
+                    numOctaves="3"
+                    seed="7"
+                    result="noise"
+                  />
+                  <feDisplacementMap
+                    in="SourceGraphic"
+                    in2="noise"
+                    scale="6"
+                    xChannelSelector="R"
+                    yChannelSelector="G"
+                  />
+                </filter>
+                <linearGradient id="keyFace-opts" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stop-color="#f5edd8" />
+                  <stop offset="100%" stop-color="#c4b698" />
+                </linearGradient>
+                <linearGradient id="keyEdge-opts" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stop-color="#7a6a50" />
+                  <stop offset="100%" stop-color="#58482e" />
+                </linearGradient>
+              </defs>
+              <g filter="url(#wavy-opts)">
+                <circle
+                  cx="64"
+                  cy="64"
+                  r="56"
+                  fill="none"
+                  stroke="#c85000"
+                  stroke-width="1.5"
+                  opacity="0.28"
+                />
+                <circle
+                  cx="64"
+                  cy="64"
+                  r="50"
+                  fill="none"
+                  stroke="#dc6800"
+                  stroke-width="2"
+                  opacity="0.42"
+                />
+                <circle
+                  cx="64"
+                  cy="64"
+                  r="44"
+                  fill="none"
+                  stroke="#ec7e00"
+                  stroke-width="2.5"
+                  opacity="0.57"
+                />
+                <circle
+                  cx="64"
+                  cy="64"
+                  r="37"
+                  fill="none"
+                  stroke="#f89400"
+                  stroke-width="3"
+                  opacity="0.72"
+                />
+                <circle
+                  cx="64"
+                  cy="64"
+                  r="29"
+                  fill="none"
+                  stroke="#ffac00"
+                  stroke-width="3"
+                  opacity="0.85"
+                />
+              </g>
+              <rect x="27" y="52" width="78" height="36" rx="6" fill="url(#keyEdge-opts)" />
+              <rect
+                x="24"
+                y="47"
+                width="78"
+                height="36"
+                rx="6"
+                fill="url(#keyFace-opts)"
+                stroke="#9a8c72"
+                stroke-width="0.75"
               />
+              <line
+                x1="30"
+                y1="48.5"
+                x2="98"
+                y2="48.5"
+                stroke="white"
+                stroke-width="1"
+                stroke-opacity="0.55"
+                stroke-linecap="round"
+              />
+              <line
+                x1="25.5"
+                y1="52"
+                x2="25.5"
+                y2="79"
+                stroke="white"
+                stroke-width="1"
+                stroke-opacity="0.3"
+                stroke-linecap="round"
+              />
+              <text
+                x="63"
+                y="61"
+                font-family="'Courier New', Courier, monospace"
+                font-size="11"
+                font-weight="bold"
+                fill="#2c1e0c"
+                text-anchor="middle"
+              >
+                TAB
+              </text>
+              <g stroke="#2c1e0c" fill="#2c1e0c" stroke-linecap="round" stroke-linejoin="round">
+                <polygon points="30,71 36,67 36,75" stroke="none" />
+                <line x1="36" y1="71" x2="46" y2="71" stroke-width="1.6" />
+                <line x1="46" y1="67" x2="46" y2="75" stroke-width="2" />
+                <line x1="82" y1="71" x2="91" y2="71" stroke-width="1.6" />
+                <polygon points="97,71 91,67 91,75" stroke="none" />
+                <line x1="97" y1="67" x2="97" y2="75" stroke-width="2" />
+              </g>
             </svg>
-            <h1>Tab Stasis</h1>
+            <h1>beautabs</h1>
           </div>
-          <p class="logo-sub">Settings Dashboard</p>
+          <p class="logo-sub">Workspace Management & Productivity Hub</p>
         </header>
 
         <nav class="sidebar-nav">
@@ -87,8 +212,11 @@
           <!-- Pane 0: Dashboard -->
           <div id="pane-dashboard" class="tab-pane active">
             <div class="pane-header">
-              <h2>Performance Dashboard</h2>
-              <p>Real-time memory stats and quick hibernation actions</p>
+              <h2>Workspace Overview</h2>
+              <p>
+                Monitor your browser activity and memory usage at a glance. Take control of your
+                open tabs and optimize performance instantly.
+              </p>
             </div>
 
             <!-- Stats grid -->
@@ -167,8 +295,11 @@
             <!-- Quick Cleanup Actions -->
             <div class="setting-card">
               <div class="setting-label card-header-label">
-                <h3>Quick Cleanups</h3>
-                <p>Manually suspend or restore workspace memory on demand</p>
+                <h3>Workspace Controls</h3>
+                <p>
+                  Manually optimize your browser performance or restore full access to all tabs
+                  whenever you need it
+                </p>
               </div>
               <div class="dashboard-actions-row">
                 <button type="button" id="btn-hibernate-now" class="dashboard-btn-action primary">
@@ -203,16 +334,19 @@
           <!-- Pane 1: Hibernation -->
           <div id="pane-hibernation" class="tab-pane">
             <div class="pane-header">
-              <h2>Hibernation Settings</h2>
-              <p>Configure auto-hibernate rules and timeout threshold</p>
+              <h2>Smart Tab Management</h2>
+              <p>
+                Automatically optimize memory by pausing inactive tabs while keeping your important
+                work accessible. Customize rules to fit your workflow.
+              </p>
             </div>
 
             <!-- Inactivity Timeout Card -->
             <div class="setting-card">
               <div class="setting-row-content">
                 <div class="setting-label">
-                  <h3>Inactivity Timeout</h3>
-                  <p>Minutes before inactive tabs hibernate</p>
+                  <h3>Auto-Pause Delay</h3>
+                  <p>How long a tab can be inactive before beautabs pauses it to save memory</p>
                 </div>
                 <div class="setting-input-wrapper">
                   <input type="number" id="timeout-input" min="1" max="1440" placeholder="30" />
@@ -224,19 +358,22 @@
             <!-- Hibernation Rules Card -->
             <div class="setting-card">
               <div class="setting-label card-header-label">
-                <h3>Hibernation Rules</h3>
-                <p>Toggle hibernation policies for different tab types and power states</p>
+                <h3>Pause Policies</h3>
+                <p>
+                  Choose which tabs to pause and which to always keep active. Protect important
+                  content from being paused.
+                </p>
               </div>
 
               <div class="checkbox-group">
                 <label class="checkbox-label">
                   <input type="checkbox" id="hibernate-regular-input" />
-                  <span>Hibernate regular tabs</span>
+                  <span>Pause regular tabs when inactive</span>
                 </label>
 
                 <label class="checkbox-label">
                   <input type="checkbox" id="hibernate-pinned-input" />
-                  <span>Hibernate pinned tabs</span>
+                  <span>Pause pinned tabs when inactive</span>
                 </label>
 
                 <label class="checkbox-label">
@@ -267,14 +404,17 @@
           <!-- Pane 2: Pinned -->
           <div id="pane-pinned" class="tab-pane">
             <div class="pane-header">
-              <h2>Pinned Tabs</h2>
-              <p>Manage persistence of workspace layouts</p>
+              <h2>Workspace Preservation</h2>
+              <p>
+                Keep your important pinned tabs always available. beautabs preserves your workspace
+                layout across browser restarts.
+              </p>
             </div>
 
             <div class="setting-card">
               <div class="setting-label card-header-label">
-                <h3>Pinned Tabs Persistence</h3>
-                <p>Ensure pinned tabs are restored automatically across restarts</p>
+                <h3>Session Restoration</h3>
+                <p>Automatically restore your pinned workspace when you restart your browser</p>
               </div>
               <div class="checkbox-group">
                 <label class="checkbox-label">
@@ -288,14 +428,20 @@
           <!-- Pane 3: Sidebar -->
           <div id="pane-sidebar" class="tab-pane">
             <div class="pane-header">
-              <h2>Bookmarks Sidebar</h2>
-              <p>Configure the quick bookmarks sidebar panel</p>
+              <h2>Quick Access Sidebar</h2>
+              <p>
+                Get instant access to your bookmarks and folders from anywhere in your browser. Keep
+                your favorite resources just one click away.
+              </p>
             </div>
 
             <div class="setting-card">
               <div class="setting-label card-header-label">
-                <h3>Sidebar Utility</h3>
-                <p>Enable and configure the quick bookmarks sidebar panel</p>
+                <h3>Sidebar Configuration</h3>
+                <p>
+                  Customize how your bookmarks are displayed and accessed throughout your browsing
+                  experience
+                </p>
               </div>
 
               <div class="checkbox-group" style="margin-bottom: 12px">
@@ -331,14 +477,39 @@
                   <select id="sidebar-root-select"></select>
                 </div>
               </div>
+
+              <div
+                id="sidebar-test-section"
+                style="
+                  margin-top: 16px;
+                  border-top: 1px solid var(--border-color);
+                  padding-top: 16px;
+                "
+              >
+                <div class="setting-label" style="margin-bottom: 8px">
+                  <h3>Test Sidebar</h3>
+                  <p>Open the sidebar to preview your current settings</p>
+                </div>
+                <button
+                  type="button"
+                  id="test-sidebar-btn"
+                  class="btn-secondary"
+                  style="padding: 8px 16px"
+                >
+                  Open Sidebar
+                </button>
+              </div>
             </div>
           </div>
 
           <!-- Pane 4: New Tab -->
           <div id="pane-newtab" class="tab-pane">
             <div class="pane-header">
-              <h2>New Tab Dashboard</h2>
-              <p>Configure the custom full-screen bookmarks dashboard</p>
+              <h2>New Tab Experience</h2>
+              <p>
+                Personalize your new tab page with a custom dashboard or minimalist clock. Make
+                every new tab productive and inspiring.
+              </p>
             </div>
 
             <div class="setting-card">
@@ -347,8 +518,11 @@
                 style="padding-bottom: 12px; border-bottom: 1px solid var(--border-color)"
               >
                 <div class="setting-label">
-                  <h4>Enable New Tab Override</h4>
-                  <p>When active, opening a new tab will show your Tab Stasis dashboard</p>
+                  <h4>Custom New Tab Page</h4>
+                  <p>
+                    Replace the default browser new tab page with your personalized workspace
+                    dashboard
+                  </p>
                 </div>
                 <div class="switch-container">
                   <label class="switch">
@@ -367,8 +541,11 @@
                 "
               >
                 <div class="setting-label">
-                  <h4>New Tab Page Style</h4>
-                  <p>Choose the visual style of your new tab page</p>
+                  <h4>Dashboard Style</h4>
+                  <p>
+                    Select between a bookmark-focused dashboard or a distraction-free minimalist
+                    view
+                  </p>
                 </div>
                 <div style="width: 200px">
                   <select id="new-tab-mode-select">
@@ -387,8 +564,8 @@
                 "
               >
                 <div class="setting-label">
-                  <h4>Custom Background Photo</h4>
-                  <p>Upload a custom image to use as your dashboard background</p>
+                  <h4>Dashboard Appearance</h4>
+                  <p>Personalize your dashboard background with your own photo or color theme</p>
                 </div>
                 <div style="display: flex; flex-direction: column; gap: 8px; align-items: flex-end">
                   <button
@@ -426,7 +603,7 @@
               <div class="checkbox-group" style="margin-top: 12px">
                 <label class="checkbox-label">
                   <input type="checkbox" id="new-tab-search-autofocus-input" />
-                  <span>Auto-focus search bar on New Tab opens</span>
+                  <span>Auto-focus search when opening a new tab</span>
                 </label>
               </div>
 
@@ -458,8 +635,11 @@
           <!-- Pane 4: Appearance -->
           <div id="pane-appearance" class="tab-pane">
             <div class="pane-header">
-              <h2>Appearance & Themes</h2>
-              <p>Customize the color accent, light/dark theme backgrounds, and layout sizing</p>
+              <h2>Appearance & Theming</h2>
+              <p>
+                Customize the look and feel of beautabs to match your style. Choose colors, fonts,
+                and layout options that work for you.
+              </p>
             </div>
 
             <!-- Interface Theme Mode & Font Size Card -->

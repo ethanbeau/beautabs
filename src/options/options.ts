@@ -59,6 +59,7 @@ const sidebarShowFaviconsInput = document.getElementById(
   "sidebar-show-favicons-input",
 ) as HTMLInputElement;
 const sidebarRootSection = document.getElementById("sidebar-root-section") as HTMLDivElement;
+const testSidebarBtn = document.getElementById("test-sidebar-btn") as HTMLButtonElement;
 
 const newTabModeSelect = document.getElementById("new-tab-mode-select") as HTMLSelectElement;
 const minimalistClockSettings = document.getElementById(
@@ -713,6 +714,13 @@ document.addEventListener("DOMContentLoaded", () => {
   }
   if (btnWakeAll) {
     btnWakeAll.addEventListener("click", wakeAllTabs);
+  }
+
+  // Test sidebar button
+  if (testSidebarBtn) {
+    testSidebarBtn.addEventListener("click", () => {
+      chrome.sidePanel.open({ windowId: chrome.windows.WINDOW_ID_CURRENT }).catch(console.error);
+    });
   }
 
   // New Tab settings events

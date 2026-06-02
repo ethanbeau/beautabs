@@ -1,80 +1,68 @@
-# Tab Stasis ⏳
+<img src="src/icons/icon.svg" width="64" alt="beautabs icon">
 
-Tab Stasis manages browser memory and protects pinned workspaces in Google Chrome. The extension discards inactive tabs using `chrome.tabs.discard` based on your idle timeout settings. It also tracks pinned tabs and recreates them if you close them.
+# beautabs
+
+A Chrome extension that hibernates inactive tabs, preserves pinned workspaces across sessions, and replaces the new tab page with a customizable dashboard.
 
 ## Features
 
-- **Auto-Hibernation:** Set a timeout in the options. The extension discards inactive tabs to free memory. It ignores active tabs and tabs playing audio.
-- **Pinned Workspace Protection:** Keep your workspace intact. If you close a tracked pinned tab, the extension recreates and discards it in the background to prevent resource load.
-- **Options Panel:** Manage timeouts and add baseline URLs in a dark-theme dashboard.
-- **Developer Stack:** Built with TypeScript, esbuild, oxlint, oxfmt, and Vitest.
+**Tab hibernation**: Discards inactive tabs after a configurable timeout to free memory. Audible tabs, active tabs, and whitelisted domains are exempt. Apply it to regular tabs, pinned tabs, or both.
 
-## File Structure
+**Pinned tab persistence**: Tracks your pinned tabs and restores closed ones when a new browser session starts, preserving their order.
 
-```text
-├── dist/                      # Compiled extension bundle
-├── src/
-│   ├── background/
-│   │   ├── modules/           # Modularized background logic
-│   │   │   ├── hibernation.ts # Tab hibernation rules
-│   │   │   ├── navigation.ts  # Redirection and sidepanel handlers
-│   │   │   ├── pinned-tabs.ts # Pinned tab baseline protection
-│   │   │   ├── state.ts       # Service worker session state
-│   │   │   └── utils.ts       # Shared helper functions
-│   │   └── worker.ts          # Background service worker entry point
-│   ├── options/
-│   │   ├── options.html       # Options UI
-│   │   ├── options.css        # Stylesheet
-│   │   └── options.ts         # Options controller
-│   ├── manifest.json          # Chrome Extension Manifest V3 config
-│   ├── storage.ts             # Storage state manager
-│   └── storage.test.ts        # Vitest storage unit tests
-├── build.js                   # Build script
-├── tsconfig.json              # TypeScript configuration
-├── package.json               # Node script and dependency configuration
-└── README.md                  # Project documentation
+**Bookmarks sidebar**: Opens with `Alt+Shift+B`. Full-text search, folder navigation, favicon display, per-folder emoji/color customization. Right-click any item to open it in a new tab or incognito window, copy its URL, or copy it as a markdown link.
+
+**Custom new tab page**: Replaces the browser's new tab with a clock, search bar, and bookmarks in dashboard or minimalist layout. Configure custom backgrounds, 24-hour clock, and gradient overlays.
+
+**Theming**: Set accent color, background colors, font family (including custom Google Fonts URLs), font size, and light/dark/system mode.
+
+## Installation
+
+> [!NOTE]
+> The extension is not on the Chrome Web Store. Load it unpacked from the `dist/` folder.
+
+```bash
+pnpm install
+pnpm build
 ```
 
-## Getting Started
+In Chrome: **Extensions → Load unpacked → select the `dist/` folder**.
 
-### Prerequisites
+For development with file watching:
 
-Install [Node.js](https://nodejs.org) and [pnpm](https://pnpm.io).
+```bash
+node build.js --watch
+```
 
-### Installation
+## Configuration
 
-1. **Clone the repository:**
+Open **Options** (right-click the extension icon) to configure:
 
-   ```bash
-   git clone <repository-url>
-   cd tab-stasis
-   ```
+| Setting | Default | Description |
+| --- | --- | --- |
+| Hibernation timeout | 30 min | Minutes of inactivity before a tab is discarded |
+| Hibernate regular tabs | On | Apply timeout to non-pinned tabs |
+| Hibernate pinned tabs | On | Apply timeout to pinned tabs |
+| Persist pinned tabs | On | Restore closed pinned tabs on browser start |
+| Exception domains | — | Domains exempt from hibernation |
+| Exempt audible tabs | On | Tabs playing audio skip hibernation |
+| Active tab scope | All windows | Whether only the focused window's active tab is exempt |
+| Bookmarks sidebar | On | Enable the side panel |
+| Sidebar root folder | Root | Which bookmark folder the sidebar starts in |
+| New tab page | Dashboard | Override the new tab page (dashboard / minimalist / off) |
 
-2. **Install dependencies:**
+## Tech stack
 
-   ```bash
-   pnpm install
-   ```
+- TypeScript, Chrome Manifest v3 (service worker)
+- [Rolldown](https://rolldown.rs/) for bundling
+- [LightningCSS](https://lightningcss.dev/) for CSS minification
+- [Vitest](https://vitest.dev/) for unit tests
+- [oxlint](https://oxc.rs/docs/guide/usage/linter.html) + [oxfmt](https://github.com/nicolo-ribaudo/oxfmt) for linting and formatting
 
-3. **Build the extension:**
+## Development
 
-   ```bash
-   pnpm build
-   ```
-
-   This compiles TS files and copies assets into the `dist/` directory.
-
-### Loading the Extension in Google Chrome
-
-1. Open Chrome and navigate to `chrome://extensions/`.
-2. Turn on **Developer mode** in the top right.
-3. Click **Load unpacked** in the top left.
-4. Select the `dist` directory in this project folder.
-5. Right-click the extension icon and select **Options** to configure timeouts and baseline URLs.
-
-## Development Scripts
-
-- **Build:** `pnpm build` compiles scripts and copies assets into `dist/`.
-- **Run Tests:** `pnpm test` runs Vitest unit tests.
-- **Lint:** `pnpm lint` checks code health using oxlint.
-- **Format:** `pnpm format` formats source code using oxfmt.
+```bash
+pnpm test        # run unit tests
+pnpm lint        # lint with oxlint
+pnpm format      # format with oxfmt
+```

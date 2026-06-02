@@ -57,15 +57,15 @@ export const DEFAULT_SETTINGS: Settings = {
 };
 
 const STORAGE_KEYS = {
-  SETTINGS: "tabstasis_settings",
-  ACTIVE_PINNED_TABS: "tabstasis_active_pinned_tabs",
-  FOLDER_CUSTOMIZATIONS: "tabstasis_folder_customizations",
+  SETTINGS: "beautabs_settings",
+  ACTIVE_PINNED_TABS: "beautabs_active_pinned_tabs",
+  FOLDER_CUSTOMIZATIONS: "beautabs_folder_customizations",
 } as const;
 
 const SESSION_KEYS = {
-  WINDOW_TABS_MAP: "tabstasis_window_tabs_map",
-  TAB_STATE_CACHE: "tabstasis_tab_state_cache",
-  PENDING_RECREATION: "tabstasis_pending_recreation",
+  WINDOW_TABS_MAP: "beautabs_window_tabs_map",
+  TAB_STATE_CACHE: "beautabs_tab_state_cache",
+  PENDING_RECREATION: "beautabs_pending_recreation",
 } as const;
 
 // Cache variables to minimize storage I/O

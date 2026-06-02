@@ -16,9 +16,9 @@ export async function handleNewTabRedirect(
   ) {
     try {
       await chrome.tabs.update(tabId, { url: chrome.runtime.getURL("newtab/newtab.html") });
-      console.log(`Tab Stasis: Redirected tab ${tabId} to custom dashboard`);
+      console.log(`beautabs: Redirected tab ${tabId} to custom dashboard`);
     } catch (err) {
-      console.error("Tab Stasis: Failed to redirect new tab:", err);
+      console.error("beautabs: Failed to redirect new tab:", err);
     }
   }
 }

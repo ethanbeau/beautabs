@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
+  <defs>
+    <filter id="wavy" x="-25%" y="-25%" width="150%" height="150%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.055" numOctaves="3" seed="7" result="noise"/>
+      <feDisplacementMap in="SourceGraphic" in2="noise" scale="6" xChannelSelector="R" yChannelSelector="G"/>
+    </filter>
+    <linearGradient id="keyFace" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#f5edd8"/>
+      <stop offset="100%" stop-color="#c4b698"/>
+    </linearGradient>
+    <linearGradient id="keyEdge" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#7a6a50"/>
+      <stop offset="100%" stop-color="#58482e"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Wavy orange-yellow rings (behind key) -->
+  <g filter="url(#wavy)">
+    <circle cx="64" cy="64" r="56" fill="none" stroke="#c85000" stroke-width="1.5" opacity="0.28"/>
+    <circle cx="64" cy="64" r="50" fill="none" stroke="#dc6800" stroke-width="2"   opacity="0.42"/>
+    <circle cx="64" cy="64" r="44" fill="none" stroke="#ec7e00" stroke-width="2.5" opacity="0.57"/>
+    <circle cx="64" cy="64" r="37" fill="none" stroke="#f89400" stroke-width="3"   opacity="0.72"/>
+    <circle cx="64" cy="64" r="29" fill="none" stroke="#ffac00" stroke-width="3"   opacity="0.85"/>
+  </g>
+
+  <!-- Tab key 3D depth -->
+  <rect x="21" y="47" width="92" height="44" rx="7" fill="url(#keyEdge)"/>
+  <!-- Tab key face -->
+  <rect x="18" y="42" width="92" height="44" rx="7" fill="url(#keyFace)" stroke="#9a8c72" stroke-width="0.75"/>
+  <!-- Top-edge highlight -->
+  <line x1="25" y1="43.5" x2="106" y2="43.5" stroke="white" stroke-width="1" stroke-opacity="0.55" stroke-linecap="round"/>
+  <!-- Left-edge highlight -->
+  <line x1="19.5" y1="47" x2="19.5" y2="82" stroke="white" stroke-width="1" stroke-opacity="0.3" stroke-linecap="round"/>
+
+  <!-- TAB label centered on key face (y=42 to y=86, center y=64) -->
+  <text x="64" y="64"
+        font-family="'Courier New', Courier, monospace"
+        font-size="20" font-weight="bold"
+        fill="#2c1e0c" text-anchor="middle"
+        dominant-baseline="middle">TAB</text>
+</svg>

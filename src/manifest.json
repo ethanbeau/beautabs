@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
-  "name": "Tab Stasis",
+  "name": "beautabs",
   "version": "1.0.0",
-  "description": "Auto-hibernate inactive tabs and safeguard pinned tabs as workspace baselines.",
+  "description": "Organize your workspace intelligently. Manage memory with smart tab hibernation, preserve workspace layouts, access bookmarks instantly, and customize your new tab experience.",
   "permissions": ["tabs", "storage", "alarms", "sidePanel", "bookmarks", "favicon"],
   "icons": {
     "16": "icons/icon-16.png",
@@ -32,7 +32,8 @@
   "commands": {
     "open_bookmarks_sidebar": {
       "suggested_key": {
-        "default": "Alt+Shift+B"
+        "default": "Alt+Shift+B",
+        "mac": "Option+Shift+B"
       },
       "description": "Open Bookmarks Sidebar"
     }

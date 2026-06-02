@@ -244,11 +244,11 @@ async function performSearch() {
 
 async function init() {
   const res = await chrome.storage.local.get([
-    "tabstasis_settings",
-    "tabstasis_folder_customizations",
+    "beautabs_settings",
+    "beautabs_folder_customizations",
   ]);
-  const settings = res.tabstasis_settings || {};
-  folderCustomizations = res.tabstasis_folder_customizations || {};
+  const settings = res.beautabs_settings || {};
+  folderCustomizations = res.beautabs_folder_customizations || {};
   folderHistory.length = 0;
   newTabMode = settings.newTabMode || "dashboard";
   rootFolderId = settings.sidebarRootFolderId || "0";

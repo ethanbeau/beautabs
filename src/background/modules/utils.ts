@@ -1,4 +1,4 @@
-export const ALARM_PREFIX = "tabstasis-idle-";
+export const ALARM_PREFIX = "beautabs-idle-";
 
 export function getAlarmName(tabId: number): string {
   return `${ALARM_PREFIX}${tabId}`;

@@ -36,9 +36,7 @@ export async function handlePinnedTabReplace(
       if (baselineEntry) {
         await removeActivePinnedTab(removedTabId);
         await saveActivePinnedTab(addedTabId, baselineEntry.url, baselineEntry.index);
-        console.log(
-          `Tab Stasis: Migrated pinned tab baseline from ${removedTabId} to ${addedTabId}`,
-        );
+        console.log(`beautabs: Migrated pinned tab baseline from ${removedTabId} to ${addedTabId}`);
       }
     } catch (err) {
       console.error("Error migrating pinned tab on replace:", err);

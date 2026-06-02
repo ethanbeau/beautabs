@@ -1,10 +1,10 @@
 /**
- * Tab Stasis Developer Debug Tools
+ * Beautabs Developer Debug Tools
  * Paste this script into the Extension Service Worker Console.
  */
 
 (function () {
-  window.tabStasis = {
+  window.beautabs = {
     /**
      * Print a formatted table of all open tabs and their alarm status.
      */
@@ -14,12 +14,12 @@
         const alarms = await chrome.alarms.getAll();
 
         console.log(
-          "%c--- Tab Stasis Diagnostics ---",
+          "%c--- Beautabs Diagnostics ---",
           "color: #ffbf00; font-weight: bold; font-size: 1.1em;",
         );
 
         const rows = tabs.map((tab) => {
-          const alarmName = `tabstasis-idle-${tab.id}`;
+          const alarmName = `beautabs-idle-${tab.id}`;
           const alarm = alarms.find((a) => a.name === alarmName);
           let alarmStatus = "None";
           if (alarm) {
@@ -47,7 +47,7 @@
      * Instantly trigger the hibernation flow for a specific tab ID.
      */
     forceHibernate(tabId) {
-      const alarmName = `tabstasis-idle-${tabId}`;
+      const alarmName = `beautabs-idle-${tabId}`;
       console.log(`%c[DEBUG] Dispatched simulated alarm: ${alarmName}`, "color: #ffbf00;");
       chrome.alarms.onAlarm.dispatch({ name: alarmName });
     },
@@ -61,7 +61,7 @@
         let count = 0;
         for (const tab of tabs) {
           if (tab.id !== undefined && !tab.discarded) {
-            const alarmName = `tabstasis-idle-${tab.id}`;
+            const alarmName = `beautabs-idle-${tab.id}`;
             chrome.alarms.onAlarm.dispatch({ name: alarmName });
             count++;
           }
@@ -79,15 +79,15 @@
      * Help instructions
      */
     help() {
-      console.log("%cTab Stasis Debug Helper Commands:", "font-weight: bold; color: #ffbf00;");
-      console.log("  tabStasis.status()           - Show detailed table of all tabs and pending alarms");
-      console.log("  tabStasis.forceHibernate(id) - Force the hibernation alarm to fire for a specific tab ID");
-      console.log("  tabStasis.hibernateAll()     - Trigger the hibernation alarm for all background tabs");
-      console.log("  tabStasis.help()             - Show this help menu");
+      console.log("%cBeautabs Debug Helper Commands:", "font-weight: bold; color: #ffbf00;");
+      console.log("  beautabs.status()           - Show detailed table of all tabs and pending alarms");
+      console.log("  beautabs.forceHibernate(id) - Force the hibernation alarm to fire for a specific tab ID");
+      console.log("  beautabs.hibernateAll()     - Trigger the hibernation alarm for all background tabs");
+      console.log("  beautabs.help()             - Show this help menu");
     },
   };
 
   // Run introduction
-  window.tabStasis.help();
-  window.tabStasis.status();
+  window.beautabs.help();
+  window.beautabs.status();
 })();

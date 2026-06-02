@@ -153,7 +153,7 @@ async function initializeAllTabs() {
     await Promise.all(restorePromises);
 
     // Save synchronized mappings back to storage
-    await chrome.storage.local.set({ tabstasis_active_pinned_tabs: newMappings });
+    await chrome.storage.local.set({ beautabs_active_pinned_tabs: newMappings });
     debouncedPersistState();
   } catch (error) {
     console.error("Error during initialization:", error);
@@ -163,8 +163,8 @@ async function initializeAllTabs() {
 // Event Listeners
 
 chrome.storage.onChanged.addListener((changes, area) => {
-  if (area === "local" && changes.tabstasis_settings) {
-    cachedSettings = changes.tabstasis_settings.newValue;
+  if (area === "local" && changes.beautabs_settings) {
+    cachedSettings = changes.beautabs_settings.newValue;
     updateSettings(cachedSettings);
     updateAllTabAlarms(true);
   }
@@ -209,15 +209,24 @@ chrome.runtime.onConnect.addListener((port) => {
   }
 });
 
+chrome.action.onClicked.addListener((tab) => {
+  if (cachedSettings.enableSidebar === false) return;
+  if (sidePanelPort) {
+    sidePanelPort.postMessage({ action: "close_sidebar" });
+  } else if (tab.windowId !== undefined) {
+    chrome.sidePanel.open({ windowId: tab.windowId }).catch(console.error);
+  }
+});
+
 chrome.commands.onCommand.addListener((command) => {
   if (command === "open_bookmarks_sidebar") {
     if (cachedSettings.enableSidebar === false) return;
     if (sidePanelPort) {
       sidePanelPort.postMessage({ action: "close_sidebar" });
     } else {
-      chrome.windows.getCurrent((currentWindow) => {
-        if (currentWindow?.id !== undefined) {
-          chrome.sidePanel.open({ windowId: currentWindow.id }).catch(console.error);
+      chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
+        if (tabs[0]?.windowId !== undefined) {
+          chrome.sidePanel.open({ windowId: tabs[0].windowId }).catch(console.error);
         }
       });
     }
