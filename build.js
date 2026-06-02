@@ -38,6 +38,15 @@ async function build() {
       sourcemap: true,
       minify: !isWatch,
       logLevel: 'info',
+    },
+    {
+      entryPoints: ['src/newtab/newtab.ts'],
+      bundle: true,
+      outfile: 'dist/newtab/newtab.js',
+      format: 'esm',
+      sourcemap: true,
+      minify: !isWatch,
+      logLevel: 'info',
     }
   ];
 
@@ -47,6 +56,8 @@ async function build() {
     await copyFile('src/options/options.css', 'dist/options/options.css');
     await copyFile('src/sidepanel/sidepanel.html', 'dist/sidepanel/sidepanel.html');
     await copyFile('src/sidepanel/sidepanel.css', 'dist/sidepanel/sidepanel.css');
+    await copyFile('src/newtab/newtab.html', 'dist/newtab/newtab.html');
+    await copyFile('src/newtab/newtab.css', 'dist/newtab/newtab.css');
     await copyFile('src/icons/icon.png', 'dist/icons/icon.png');
   };
 

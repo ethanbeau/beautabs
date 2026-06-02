@@ -22,6 +22,11 @@ let originalSidebarSearchAutoFocus: boolean = true;
 let originalSidebarShowFavicons: boolean = true;
 let originalThemeMode: "system" | "light" | "dark" = "system";
 let originalThemeFontSize: "small" | "medium" | "large" = "medium";
+let originalNewTabMode: "dashboard" | "minimalist" = "dashboard";
+let originalNewTabAutoFocusSearch: boolean = false;
+let originalNewTabEnabled: boolean = true;
+let originalNewTabCustomBackground: string | null = null;
+let currentNewTabCustomBackground: string | null = null;
 
 // DOM Elements
 const timeoutInput = document.getElementById("timeout-input") as HTMLInputElement;
@@ -51,6 +56,17 @@ const sidebarShowFaviconsInput = document.getElementById(
   "sidebar-show-favicons-input",
 ) as HTMLInputElement;
 const sidebarRootSection = document.getElementById("sidebar-root-section") as HTMLDivElement;
+
+const newTabModeSelect = document.getElementById("new-tab-mode-select") as HTMLSelectElement;
+const newTabSearchAutoFocusInput = document.getElementById(
+  "new-tab-search-autofocus-input",
+) as HTMLInputElement;
+const newTabEnabledInput = document.getElementById("new-tab-enabled-input") as HTMLInputElement;
+const bgUploadBtn = document.getElementById("bg-upload-btn") as HTMLButtonElement;
+const bgUploadInput = document.getElementById("bg-upload-input") as HTMLInputElement;
+const bgClearBtn = document.getElementById("bg-clear-btn") as HTMLButtonElement;
+const bgPreviewContainer = document.getElementById("bg-preview-container") as HTMLDivElement;
+const bgPreviewImg = document.getElementById("bg-preview-img") as HTMLImageElement;
 
 // Theme color & preference DOM Elements
 const themeAccentInput = document.getElementById("theme-accent-input") as HTMLInputElement;
@@ -140,6 +156,9 @@ function checkIfChanged() {
   const currentThemeBgDark = themeDarkBgInput.value;
   const currentThemeMode = themeModeSelect.value as "system" | "light" | "dark";
   const currentThemeFontSize = themeFontSizeSelect.value as "small" | "medium" | "large";
+  const currentNewTabMode = newTabModeSelect.value as "dashboard" | "minimalist";
+  const currentNewTabAutoFocusSearch = newTabSearchAutoFocusInput.checked;
+  const currentNewTabEnabled = newTabEnabledInput.checked;
 
   const hasChanged =
     currentTimeout !== originalTimeout ||
@@ -158,6 +177,10 @@ function checkIfChanged() {
     currentThemeBgDark.toLowerCase() !== originalThemeBgDark.toLowerCase() ||
     currentThemeMode !== originalThemeMode ||
     currentThemeFontSize !== originalThemeFontSize ||
+    currentNewTabMode !== originalNewTabMode ||
+    currentNewTabAutoFocusSearch !== originalNewTabAutoFocusSearch ||
+    currentNewTabEnabled !== originalNewTabEnabled ||
+    currentNewTabCustomBackground !== originalNewTabCustomBackground ||
     !arraysEqual(currentExceptions, originalExceptions);
 
   saveBtn.disabled = !hasChanged;
@@ -260,6 +283,11 @@ async function loadConfig() {
     originalSidebarShowFavicons = settings.sidebarShowFavicons !== false;
     originalThemeMode = settings.themeMode || "system";
     originalThemeFontSize = settings.themeFontSize || "medium";
+    originalNewTabMode = settings.newTabMode || "dashboard";
+    originalNewTabAutoFocusSearch = settings.newTabAutoFocusSearch === true;
+    originalNewTabEnabled = settings.newTabEnabled !== false;
+    originalNewTabCustomBackground = settings.newTabCustomBackground || null;
+    currentNewTabCustomBackground = originalNewTabCustomBackground;
 
     timeoutInput.value = originalTimeout.toString();
     exemptAudibleInput.checked = originalExemptAudible;
@@ -278,6 +306,18 @@ async function loadConfig() {
     themeDarkBgInput.value = originalThemeBgDark;
     themeModeSelect.value = originalThemeMode;
     themeFontSizeSelect.value = originalThemeFontSize;
+    newTabModeSelect.value = originalNewTabMode;
+    newTabSearchAutoFocusInput.checked = originalNewTabAutoFocusSearch;
+    newTabEnabledInput.checked = originalNewTabEnabled;
+
+    if (currentNewTabCustomBackground) {
+      bgPreviewImg.src = currentNewTabCustomBackground;
+      bgPreviewContainer.style.display = "block";
+      bgClearBtn.style.display = "block";
+    } else {
+      bgPreviewContainer.style.display = "none";
+      bgClearBtn.style.display = "none";
+    }
 
     // Load dropdown folders first
     await populateFoldersDropdown();
@@ -328,6 +368,9 @@ async function saveConfig() {
   const themeBgDark = themeDarkBgInput.value;
   const themeMode = themeModeSelect.value as "system" | "light" | "dark";
   const themeFontSize = themeFontSizeSelect.value as "small" | "medium" | "large";
+  const newTabMode = newTabModeSelect.value as "dashboard" | "minimalist";
+  const newTabAutoFocusSearch = newTabSearchAutoFocusInput.checked;
+  const newTabEnabled = newTabEnabledInput.checked;
 
   try {
     await saveSettings({
@@ -348,6 +391,10 @@ async function saveConfig() {
       sidebarShowFavicons,
       themeMode,
       themeFontSize,
+      newTabMode,
+      newTabAutoFocusSearch,
+      newTabEnabled,
+      newTabCustomBackground: currentNewTabCustomBackground,
     });
 
     // Update originals to prevent unsaved changes state after save
@@ -369,6 +416,10 @@ async function saveConfig() {
     originalThemeBgDark = themeBgDark;
     originalThemeMode = themeMode;
     originalThemeFontSize = themeFontSize;
+    originalNewTabMode = newTabMode;
+    originalNewTabAutoFocusSearch = newTabAutoFocusSearch;
+    originalNewTabEnabled = newTabEnabled;
+    originalNewTabCustomBackground = currentNewTabCustomBackground;
 
     checkIfChanged();
     showStatus("Configurations saved successfully!", "success");
@@ -593,6 +644,36 @@ document.addEventListener("DOMContentLoaded", () => {
   if (btnWakeAll) {
     btnWakeAll.addEventListener("click", wakeAllTabs);
   }
+
+  // New Tab settings events
+  if (bgUploadBtn) bgUploadBtn.addEventListener("click", () => bgUploadInput.click());
+  if (bgUploadInput) {
+    bgUploadInput.addEventListener("change", (e) => {
+      const file = (e.target as HTMLInputElement).files?.[0];
+      if (!file) return;
+
+      const reader = new FileReader();
+      reader.onload = (event) => {
+        const base64 = event.target?.result as string;
+        currentNewTabCustomBackground = base64;
+        bgPreviewImg.src = base64;
+        bgPreviewContainer.style.display = "block";
+        bgClearBtn.style.display = "block";
+        checkIfChanged();
+      };
+      reader.readAsDataURL(file);
+    });
+  }
+  if (bgClearBtn) {
+    bgClearBtn.addEventListener("click", () => {
+      currentNewTabCustomBackground = null;
+      bgPreviewImg.src = "";
+      bgPreviewContainer.style.display = "none";
+      bgClearBtn.style.display = "none";
+      bgUploadInput.value = "";
+      checkIfChanged();
+    });
+  }
 });
 
 timeoutInput.addEventListener("input", checkIfChanged);
@@ -606,6 +687,9 @@ persistPinnedInput.addEventListener("change", checkIfChanged);
 sidebarRootSelect.addEventListener("change", checkIfChanged);
 sidebarSearchAutoFocusInput.addEventListener("change", checkIfChanged);
 sidebarShowFaviconsInput.addEventListener("change", checkIfChanged);
+newTabModeSelect.addEventListener("change", checkIfChanged);
+newTabSearchAutoFocusInput.addEventListener("change", checkIfChanged);
+newTabEnabledInput.addEventListener("change", checkIfChanged);
 
 enableSidebarInput.addEventListener("change", () => {
   toggleSidebarRootVisibility(enableSidebarInput.checked);

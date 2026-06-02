@@ -45,11 +45,23 @@
             </svg>
             <span>Hibernation</span>
           </button>
-          <button class="nav-tab" data-pane="pinned-sidebar" type="button">
+          <button class="nav-tab" data-pane="pinned" type="button">
             <svg viewBox="0 0 24 24" width="18" height="18">
               <path fill="currentColor" d="M16 12V4h1V2H7v2h1v8l-2 2v2h5.2v6h1.6v-6H18v-2z" />
             </svg>
-            <span>Pinned & Sidebar</span>
+            <span>Pinned Tabs</span>
+          </button>
+          <button class="nav-tab" data-pane="sidebar" type="button">
+            <svg viewBox="0 0 24 24" width="18" height="18">
+              <path fill="currentColor" d="M21 3H3c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h18c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm0 16H3V5h18v14zM5 7h14v2H5zm0 4h10v2H5z" />
+            </svg>
+            <span>Sidebar</span>
+          </button>
+          <button class="nav-tab" data-pane="newtab" type="button">
+            <svg viewBox="0 0 24 24" width="18" height="18">
+              <path fill="currentColor" d="M18 20H4V6h9V4H4c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2v-9h-2v9zm-7.79-3.17l-1.96-2.36L5.5 18h11l-3.54-4.71zM20 4V1.01L18 1v3h-3v2h3v3h2V6h3V4h-3z" />
+            </svg>
+            <span>New Tab</span>
           </button>
           <button class="nav-tab" data-pane="exceptions" type="button">
             <svg viewBox="0 0 24 24" width="18" height="18">
@@ -250,11 +262,11 @@
             </div>
           </div>
 
-          <!-- Pane 2: Pinned & Sidebar -->
-          <div id="pane-pinned-sidebar" class="tab-pane">
+          <!-- Pane 2: Pinned -->
+          <div id="pane-pinned" class="tab-pane">
             <div class="pane-header">
-              <h2>Pinned & Sidebar</h2>
-              <p>Manage persistence of workspace layouts and bookmark shortcuts</p>
+              <h2>Pinned Tabs</h2>
+              <p>Manage persistence of workspace layouts</p>
             </div>
 
             <div class="setting-card">
@@ -269,10 +281,18 @@
                 </label>
               </div>
             </div>
+          </div>
+
+          <!-- Pane 3: Sidebar -->
+          <div id="pane-sidebar" class="tab-pane">
+            <div class="pane-header">
+              <h2>Bookmarks Sidebar</h2>
+              <p>Configure the quick bookmarks sidebar panel</p>
+            </div>
 
             <div class="setting-card">
               <div class="setting-label card-header-label">
-                <h3>Bookmarks Sidebar Utility</h3>
+                <h3>Sidebar Utility</h3>
                 <p>Enable and configure the quick bookmarks sidebar panel</p>
               </div>
 
@@ -308,6 +328,77 @@
                 <div class="setting-select-wrapper">
                   <select id="sidebar-root-select"></select>
                 </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Pane 4: New Tab -->
+          <div id="pane-newtab" class="tab-pane">
+            <div class="pane-header">
+              <h2>New Tab Dashboard</h2>
+              <p>Configure the custom full-screen bookmarks dashboard</p>
+            </div>
+
+            <div class="setting-card">
+              <div
+                class="setting-row-content"
+                style="padding-bottom: 12px; border-bottom: 1px solid var(--border-color)"
+              >
+                <div class="setting-label">
+                  <h4>Enable New Tab Override</h4>
+                  <p>When active, opening a new tab will show your Tab Stasis dashboard</p>
+                </div>
+                <div class="switch-container">
+                  <label class="switch">
+                    <input type="checkbox" id="new-tab-enabled-input" />
+                    <span class="slider round"></span>
+                  </label>
+                </div>
+              </div>
+
+              <div
+                class="setting-row-content"
+                style="padding-bottom: 12px; border-bottom: 1px solid var(--border-color); margin-top: 12px;"
+              >
+                <div class="setting-label">
+                  <h4>New Tab Page Style</h4>
+                  <p>Choose the visual style of your new tab page</p>
+                </div>
+                <div style="width: 200px">
+                  <select id="new-tab-mode-select">
+                    <option value="dashboard">Bookmarks Dashboard</option>
+                    <option value="minimalist">Minimalist Clock & Greeting</option>
+                  </select>
+                </div>
+              </div>
+
+              <div
+                class="setting-row-content"
+                style="padding-bottom: 12px; border-bottom: 1px solid var(--border-color); margin-top: 12px;"
+              >
+                <div class="setting-label">
+                  <h4>Custom Background Photo</h4>
+                  <p>Upload a custom image to use as your dashboard background</p>
+                </div>
+                <div style="display: flex; flex-direction: column; gap: 8px; align-items: flex-end;">
+                  <button type="button" class="btn-secondary" id="bg-upload-btn" style="padding: 6px 12px;">
+                    Upload Image
+                  </button>
+                  <input type="file" id="bg-upload-input" accept="image/*" style="display: none" />
+                  <button type="button" class="btn-danger-text" id="bg-clear-btn" style="font-size: 0.75rem; display: none;">
+                    Clear Photo
+                  </button>
+                  <div id="bg-preview-container" style="display: none; margin-top: 8px;">
+                    <img id="bg-preview-img" style="width: 100px; height: 60px; object-fit: cover; border-radius: 4px; border: 1px solid var(--border-color);" />
+                  </div>
+                </div>
+              </div>
+
+              <div class="checkbox-group" style="margin-top: 12px">
+                <label class="checkbox-label">
+                  <input type="checkbox" id="new-tab-search-autofocus-input" />
+                  <span>Auto-focus search bar on New Tab opens</span>
+                </label>
               </div>
             </div>
           </div>

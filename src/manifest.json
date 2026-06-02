@@ -36,6 +36,9 @@
   "side_panel": {
     "default_path": "sidepanel/sidepanel.html"
   },
+  "chrome_url_overrides": {
+    "newtab": "newtab/newtab.html"
+  },
   "commands": {
     "open_bookmarks_sidebar": {
       "suggested_key": {
