@@ -22,6 +22,9 @@ let originalSidebarSearchAutoFocus: boolean = true;
 let originalSidebarShowFavicons: boolean = true;
 let originalThemeMode: "system" | "light" | "dark" = "system";
 let originalThemeFontSize: "small" | "medium" | "large" = "medium";
+let originalThemeFontFamily: string = "Outfit";
+let originalCustomFontFamily: string = "";
+let originalCustomFontUrl: string = "";
 let originalNewTabMode: "dashboard" | "minimalist" = "dashboard";
 let originalNewTabAutoFocusSearch: boolean = false;
 let originalNewTabEnabled: boolean = true;
@@ -85,6 +88,14 @@ const themeLightBgInput = document.getElementById("theme-light-bg-input") as HTM
 const themeDarkBgInput = document.getElementById("theme-dark-bg-input") as HTMLInputElement;
 const themeModeSelect = document.getElementById("theme-mode-select") as HTMLSelectElement;
 const themeFontSizeSelect = document.getElementById("theme-font-size-select") as HTMLSelectElement;
+const themeFontFamilySelect = document.getElementById(
+  "theme-font-family-select",
+) as HTMLSelectElement;
+const customFontSettings = document.getElementById("custom-font-settings") as HTMLDivElement;
+const customFontFamilyInput = document.getElementById(
+  "custom-font-family-input",
+) as HTMLInputElement;
+const customFontUrlInput = document.getElementById("custom-font-url-input") as HTMLInputElement;
 
 const accentPresets = document.getElementById("accent-presets") as HTMLDivElement;
 const lightBgPresets = document.getElementById("light-bg-presets") as HTMLDivElement;
@@ -167,6 +178,9 @@ function checkIfChanged() {
   const currentThemeBgDark = themeDarkBgInput.value;
   const currentThemeMode = themeModeSelect.value as "system" | "light" | "dark";
   const currentThemeFontSize = themeFontSizeSelect.value as "small" | "medium" | "large";
+  const currentThemeFontFamily = themeFontFamilySelect.value;
+  const currentCustomFontFamily = customFontFamilyInput.value;
+  const currentCustomFontUrl = customFontUrlInput.value;
   const currentNewTabMode = newTabModeSelect.value as "dashboard" | "minimalist";
   const currentNewTabAutoFocusSearch = newTabSearchAutoFocusInput.checked;
   const currentNewTabEnabled = newTabEnabledInput.checked;
@@ -191,6 +205,9 @@ function checkIfChanged() {
     currentThemeBgDark.toLowerCase() !== originalThemeBgDark.toLowerCase() ||
     currentThemeMode !== originalThemeMode ||
     currentThemeFontSize !== originalThemeFontSize ||
+    currentThemeFontFamily !== originalThemeFontFamily ||
+    currentCustomFontFamily !== originalCustomFontFamily ||
+    currentCustomFontUrl !== originalCustomFontUrl ||
     currentNewTabMode !== originalNewTabMode ||
     currentNewTabAutoFocusSearch !== originalNewTabAutoFocusSearch ||
     currentNewTabEnabled !== originalNewTabEnabled ||
@@ -271,6 +288,13 @@ function toggleMinimalistSettings() {
   }
 }
 
+function toggleCustomFontSettings() {
+  if (customFontSettings) {
+    customFontSettings.style.display =
+      themeFontFamilySelect.value === "Custom" ? "block" : "none";
+  }
+}
+
 // Apply real-time preview of settings
 function previewTheme() {
   applyTheme({
@@ -279,6 +303,9 @@ function previewTheme() {
     themeBgDark: themeDarkBgInput.value,
     themeMode: themeModeSelect.value as "system" | "light" | "dark",
     themeFontSize: themeFontSizeSelect.value as "small" | "medium" | "large",
+    themeFontFamily: themeFontFamilySelect.value,
+    customFontFamily: customFontFamilyInput.value,
+    customFontUrl: customFontUrlInput.value,
   });
   updatePresetSwatchesVisuals();
   checkIfChanged();
@@ -307,6 +334,9 @@ async function loadConfig() {
     originalSidebarShowFavicons = settings.sidebarShowFavicons !== false;
     originalThemeMode = settings.themeMode || "system";
     originalThemeFontSize = settings.themeFontSize || "medium";
+    originalThemeFontFamily = settings.themeFontFamily || "Outfit";
+    originalCustomFontFamily = settings.customFontFamily || "";
+    originalCustomFontUrl = settings.customFontUrl || "";
     originalNewTabMode = settings.newTabMode || "dashboard";
     originalNewTabAutoFocusSearch = settings.newTabAutoFocusSearch === true;
     originalNewTabEnabled = settings.newTabEnabled !== false;
@@ -333,6 +363,9 @@ async function loadConfig() {
     themeDarkBgInput.value = originalThemeBgDark;
     themeModeSelect.value = originalThemeMode;
     themeFontSizeSelect.value = originalThemeFontSize;
+    themeFontFamilySelect.value = originalThemeFontFamily;
+    customFontFamilyInput.value = originalCustomFontFamily;
+    customFontUrlInput.value = originalCustomFontUrl;
     newTabModeSelect.value = originalNewTabMode;
     newTabSearchAutoFocusInput.checked = originalNewTabAutoFocusSearch;
     newTabEnabledInput.checked = originalNewTabEnabled;
@@ -355,6 +388,7 @@ async function loadConfig() {
 
     toggleSidebarRootVisibility(originalEnableSidebar);
     toggleMinimalistSettings();
+    toggleCustomFontSettings();
 
     // Apply theme
     applyTheme({
@@ -363,6 +397,9 @@ async function loadConfig() {
       themeBgDark: originalThemeBgDark,
       themeMode: originalThemeMode,
       themeFontSize: originalThemeFontSize,
+      themeFontFamily: originalThemeFontFamily,
+      customFontFamily: originalCustomFontFamily,
+      customFontUrl: originalCustomFontUrl,
     });
 
     const settingsContainer = document.querySelector(".settings-container") as HTMLDivElement;
@@ -404,6 +441,9 @@ async function saveConfig() {
   const themeBgDark = themeDarkBgInput.value;
   const themeMode = themeModeSelect.value as "system" | "light" | "dark";
   const themeFontSize = themeFontSizeSelect.value as "small" | "medium" | "large";
+  const themeFontFamily = themeFontFamilySelect.value;
+  const customFontFamily = customFontFamilyInput.value;
+  const customFontUrl = customFontUrlInput.value;
   const newTabMode = newTabModeSelect.value as "dashboard" | "minimalist";
   const newTabAutoFocusSearch = newTabSearchAutoFocusInput.checked;
   const newTabEnabled = newTabEnabledInput.checked;
@@ -430,6 +470,9 @@ async function saveConfig() {
       sidebarShowFavicons,
       themeMode,
       themeFontSize,
+      themeFontFamily,
+      customFontFamily,
+      customFontUrl,
       newTabMode,
       newTabAutoFocusSearch,
       newTabEnabled,
@@ -458,6 +501,9 @@ async function saveConfig() {
     originalThemeBgDark = themeBgDark;
     originalThemeMode = themeMode;
     originalThemeFontSize = themeFontSize;
+    originalThemeFontFamily = themeFontFamily;
+    originalCustomFontFamily = customFontFamily;
+    originalCustomFontUrl = customFontUrl;
     originalNewTabMode = newTabMode;
     originalNewTabAutoFocusSearch = newTabAutoFocusSearch;
     originalNewTabEnabled = newTabEnabled;
@@ -753,6 +799,12 @@ themeLightBgInput.addEventListener("input", previewTheme);
 themeDarkBgInput.addEventListener("input", previewTheme);
 themeModeSelect.addEventListener("change", previewTheme);
 themeFontSizeSelect.addEventListener("change", previewTheme);
+themeFontFamilySelect.addEventListener("change", () => {
+  toggleCustomFontSettings();
+  previewTheme();
+});
+customFontFamilyInput.addEventListener("input", previewTheme);
+customFontUrlInput.addEventListener("input", previewTheme);
 
 saveBtn.addEventListener("click", saveConfig);
 restoreBtn.addEventListener("click", restoreDefaults);

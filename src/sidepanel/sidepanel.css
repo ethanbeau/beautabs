@@ -46,7 +46,6 @@
 }
 
 body {
-  font-family: "Outfit", sans-serif;
   background-color: var(--bg-primary);
   color: var(--text-primary);
   height: 100vh;

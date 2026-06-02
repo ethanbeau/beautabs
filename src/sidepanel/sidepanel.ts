@@ -610,6 +610,9 @@ async function initializeSidebar() {
       themeBgDark: settings.themeBgDark,
       themeMode: settings.themeMode,
       themeFontSize: settings.themeFontSize,
+      themeFontFamily: settings.themeFontFamily,
+      customFontFamily: settings.customFontFamily,
+      customFontUrl: settings.customFontUrl,
     });
 
     // Populate folder history
@@ -1059,6 +1062,9 @@ chrome.storage.onChanged.addListener(async (changes, areaName) => {
         themeBgDark: settings.themeBgDark,
         themeMode: settings.themeMode,
         themeFontSize: settings.themeFontSize,
+        themeFontFamily: settings.themeFontFamily,
+        customFontFamily: settings.customFontFamily,
+        customFontUrl: settings.customFontUrl,
       });
 
       sidebarShowFavicons = settings.sidebarShowFavicons !== false;

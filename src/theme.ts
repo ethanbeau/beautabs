@@ -4,6 +4,9 @@ export interface ThemeSettings {
   themeBgDark?: string;
   themeMode?: "system" | "light" | "dark";
   themeFontSize?: "small" | "medium" | "large";
+  themeFontFamily?: string;
+  customFontFamily?: string;
+  customFontUrl?: string;
 }
 
 /**
@@ -60,6 +63,9 @@ export function applyTheme(settings: ThemeSettings) {
   const bgDark = settings.themeBgDark || "#121212";
   const mode = settings.themeMode || "system";
   const fontSize = settings.themeFontSize || "medium";
+  const fontFamily = settings.themeFontFamily || "Outfit";
+  const customFontFamily = settings.customFontFamily || "";
+  const customFontUrl = settings.customFontUrl || "";
 
   const accentHsl = hexToHsl(accent);
   const lightHsl = hexToHsl(bgLight);
@@ -95,10 +101,45 @@ export function applyTheme(settings: ThemeSettings) {
   if (fontSize === "small") fontSizePx = "14px";
   if (fontSize === "large") fontSizePx = "18px";
 
+  // Map font families to full font stacks
+  const fontStacks: Record<string, string> = {
+    Outfit: "'Outfit', sans-serif",
+    Inter: "'Inter', sans-serif",
+    Roboto: "'Roboto', sans-serif",
+    "Open Sans": "'Open Sans', sans-serif",
+    Lato: "'Lato', sans-serif",
+    Montserrat: "'Montserrat', sans-serif",
+    "Source Code Pro": "'Source Code Pro', monospace",
+    Custom: customFontFamily ? `'${customFontFamily}', sans-serif` : "'Outfit', sans-serif",
+  };
+
+  const fontStack = fontStacks[fontFamily] || fontStacks["Outfit"];
+
+  // Handle custom font URL injection
+  const fontLinkId = "custom-google-font";
+  let fontLinkEl = document.getElementById(fontLinkId) as HTMLLinkElement;
+
+  if (fontFamily === "Custom" && customFontUrl) {
+    if (!fontLinkEl) {
+      fontLinkEl = document.createElement("link");
+      fontLinkEl.id = fontLinkId;
+      fontLinkEl.rel = "stylesheet";
+      document.head.appendChild(fontLinkEl);
+    }
+    if (fontLinkEl.href !== customFontUrl) {
+      fontLinkEl.href = customFontUrl;
+    }
+  } else if (fontLinkEl) {
+    fontLinkEl.remove();
+  }
+
   // Build the CSS dynamic text
   let dynamicCss = `
     html {
       font-size: ${fontSizePx} !important;
+    }
+    body, button, input, select, textarea, h1, h2, h3, h4, h5, h6 {
+      font-family: ${fontStack} !important;
     }
   `;
 

@@ -7,7 +7,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Lato:wght@300;400;700&family=Montserrat:wght@300;400;500;600;700&family=Open+Sans:wght@300;400;500;600;700&family=Outfit:wght@300;400;500;600;700&family=Roboto:wght@300;400;500;700&family=Source+Code+Pro:wght@300;400;500;600;700&display=swap"
       rel="stylesheet"
     />
     <link rel="stylesheet" href="options.css" />
@@ -474,6 +474,46 @@
                     <option value="medium">Medium</option>
                     <option value="large">Large</option>
                   </select>
+                </div>
+              </div>
+
+              <div class="setting-row-content" style="padding-bottom: 12px">
+                <div class="setting-label">
+                  <h4>Primary Font Family</h4>
+                  <p>Choose the global typeface for the extension</p>
+                </div>
+                <div style="width: 140px">
+                  <select id="theme-font-family-select">
+                    <option value="Outfit">Outfit</option>
+                    <option value="Inter">Inter</option>
+                    <option value="Roboto">Roboto</option>
+                    <option value="Open Sans">Open Sans</option>
+                    <option value="Lato">Lato</option>
+                    <option value="Montserrat">Montserrat</option>
+                    <option value="Source Code Pro">Monospace</option>
+                    <option value="Custom">-- Custom --</option>
+                  </select>
+                </div>
+              </div>
+
+              <div id="custom-font-settings" style="display: none; padding-top: 12px; border-top: 1px dashed var(--border-color); margin-top: 8px;">
+                <div class="setting-row-content" style="padding-bottom: 8px;">
+                  <div class="setting-label">
+                    <h4>Custom Font Name</h4>
+                    <p>Enter the exact font family name</p>
+                  </div>
+                  <div style="width: 200px">
+                    <input type="text" id="custom-font-family-input" placeholder="e.g. Playfair Display" style="width: 100%;" />
+                  </div>
+                </div>
+                <div class="setting-row-content">
+                  <div class="setting-label">
+                    <h4>Google Fonts CSS URL</h4>
+                    <p>Paste the &lt;link&gt; href or @import URL</p>
+                  </div>
+                  <div style="width: 200px">
+                    <input type="text" id="custom-font-url-input" placeholder="https://fonts.googleapis.com/css2?family=..." style="width: 100%;" />
+                  </div>
                 </div>
               </div>
             </div>

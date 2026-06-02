@@ -475,6 +475,9 @@ async function init() {
     themeBgDark: settings.themeBgDark,
     themeMode: settings.themeMode,
     themeFontSize: settings.themeFontSize,
+    themeFontFamily: settings.themeFontFamily,
+    customFontFamily: settings.customFontFamily,
+    customFontUrl: settings.customFontUrl,
   });
 
   // Load root folder

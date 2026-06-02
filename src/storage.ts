@@ -17,6 +17,9 @@ export interface Settings {
   sidebarShowFavicons: boolean; // show favicons in the sidebar bookmark items
   themeMode: "system" | "light" | "dark"; // theme color preference
   themeFontSize: "small" | "medium" | "large"; // theme font size preference
+  themeFontFamily: string; // theme font family preference
+  customFontFamily: string; // custom font family name
+  customFontUrl: string; // custom google fonts css url
   newTabMode: "dashboard" | "minimalist"; // presentation style for the new tab page override
   newTabAutoFocusSearch: boolean; // auto-focus the search bar when the new tab page opens
   newTabEnabled: boolean; // whether the New Tab Page override is active
@@ -45,6 +48,9 @@ export const DEFAULT_SETTINGS: Settings = {
   sidebarShowFavicons: true,
   themeMode: "system",
   themeFontSize: "medium",
+  themeFontFamily: "Outfit",
+  customFontFamily: "",
+  customFontUrl: "",
   newTabMode: "dashboard",
   newTabAutoFocusSearch: false,
   newTabEnabled: true,

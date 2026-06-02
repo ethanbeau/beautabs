@@ -52,7 +52,6 @@
 }
 
 body {
-  font-family: "Outfit", sans-serif;
   background-color: var(--bg-primary);
   background-size: cover;
   background-position: center;
