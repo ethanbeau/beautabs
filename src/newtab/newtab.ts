@@ -439,16 +439,6 @@ async function init() {
   // Clear state for re-init
   folderHistory.length = 0;
 
-  // If New Tab Dashboard is disabled, redirect to Chrome's default new tab page
-  if (settings.newTabEnabled === false) {
-    chrome.tabs.getCurrent((tab) => {
-      if (tab?.id) {
-        window.location.href = "https://www.google.com/_/chrome/newtab?ie=UTF-8";
-      }
-    });
-    return;
-  }
-
   newTabMode = settings.newTabMode || "dashboard";
   rootFolderId = settings.sidebarRootFolderId || "0";
 

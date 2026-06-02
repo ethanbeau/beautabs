@@ -245,13 +245,6 @@ body {
   pointer-events: auto;
 }
 
-.mode-minimalist .dashboard-main,
-.mode-minimalist .newtab-footer {
-  opacity: 0;
-  transform: translateY(20px);
-  pointer-events: none;
-}
-
 .clock-display {
   font-size: 8rem;
   font-weight: 700;
@@ -387,6 +380,21 @@ body {
   transition: opacity 0.5s cubic-bezier(0.16, 1, 0.3, 1), transform 0.5s cubic-bezier(0.16, 1, 0.3, 1);
   overflow-y: auto;
   scrollbar-width: thin;
+  opacity: 0;
+  transform: translateY(20px);
+  pointer-events: none;
+}
+
+.mode-dashboard .dashboard-main {
+  opacity: 1;
+  transform: translateY(0);
+  pointer-events: auto;
+}
+
+.mode-minimalist .dashboard-main {
+  opacity: 0;
+  transform: translateY(20px);
+  pointer-events: none;
 }
 
 .dashboard-main::-webkit-scrollbar {
@@ -527,6 +535,22 @@ body {
   color: var(--text-secondary);
   font-size: 0.85rem;
   border-top: 1px solid var(--border-color);
+  transition: opacity 0.5s cubic-bezier(0.16, 1, 0.3, 1), transform 0.5s cubic-bezier(0.16, 1, 0.3, 1);
+  opacity: 0;
+  transform: translateY(20px);
+  pointer-events: none;
+}
+
+.mode-dashboard .newtab-footer {
+  opacity: 1;
+  transform: translateY(0);
+  pointer-events: auto;
+}
+
+.mode-minimalist .newtab-footer {
+  opacity: 0;
+  transform: translateY(20px);
+  pointer-events: none;
 }
 
 .footer-left {

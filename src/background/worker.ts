@@ -417,6 +417,21 @@ chrome.commands.onCommand.addListener((command) => {
   }
 });
 
+// Dynamic New Tab redirect logic
+async function handleNewTabRedirect(tabId: number, url?: string, pendingUrl?: string) {
+  if (!cachedSettings.newTabEnabled) return;
+
+  const targetUrl = url || pendingUrl;
+  if (targetUrl === "chrome://newtab/" || targetUrl === "about:newtab" || targetUrl === "chrome://startpageshared/") {
+    try {
+      await chrome.tabs.update(tabId, { url: chrome.runtime.getURL("newtab/newtab.html") });
+      console.log(`Tab Stasis: Redirected tab ${tabId} to custom dashboard`);
+    } catch (err) {
+      console.error("Tab Stasis: Failed to redirect new tab:", err);
+    }
+  }
+}
+
 // Synchronous cache update listeners
 chrome.tabs.onCreated.addListener((tab) => {
   if (tab.id !== undefined && tab.windowId !== undefined) {
@@ -429,6 +444,9 @@ chrome.tabs.onCreated.addListener((tab) => {
       discarded: tab.discarded || false,
       windowId: tab.windowId,
     });
+
+    // Check for new tab redirect
+    handleNewTabRedirect(tab.id, tab.url, tab.pendingUrl);
   }
 });
 
@@ -514,6 +532,11 @@ chrome.tabs.onUpdated.addListener(async (tabId, changeInfo, tab) => {
       discarded: tab.discarded || false,
       windowId: tab.windowId,
     });
+
+    // Handle dynamic new tab redirect
+    if (changeInfo.url) {
+      handleNewTabRedirect(tabId, changeInfo.url);
+    }
 
     if (tab.pinned || pendingRecreationDiscards.has(tabId)) {
       console.log(`Tab Stasis onUpdated [Tab ${tabId}]:`, {
