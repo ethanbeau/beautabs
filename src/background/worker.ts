@@ -8,7 +8,6 @@ import {
 import {
   isInitialized,
   setInitialized,
-  isBrowserStartup,
   setBrowserStartup,
   windowTabsMap,
   tabStateCache,
@@ -17,12 +16,8 @@ import {
   debouncedPersistState,
   setLastFocusedWindowId,
 } from "./modules/state";
-import {
-  updateTabAlarm,
-  updateAllTabAlarms,
-  setCachedSettings,
-} from "./modules/hibernation";
-import { normalizeUrl, getAlarmName, getTabIdFromAlarmName } from "./modules/utils";
+import { updateTabAlarm, updateAllTabAlarms, updateTabAlarmsByIds } from "./modules/hibernation";
+import { normalizeUrl } from "../utils";
 import { handlePinnedTabMove, handlePinnedTabReplace } from "./modules/pinned-tabs";
 import {
   initializeLifecycle,
@@ -43,38 +38,40 @@ async function initializeAllTabs() {
   setInitialized(true);
 
   try {
+    // 1. Load configuration and restore session state
     cachedSettings = await getSettings();
     await initializeLifecycle(cachedSettings);
     await restoreState();
 
-    if (isBrowserStartup) {
-      setBrowserStartup(false);
-      await new Promise((resolve) => setTimeout(resolve, 1500));
-    }
+    setBrowserStartup(false);
 
-    const previousActivePinned = cachedSettings.persistPinnedTabs
-      ? await getActivePinnedTabs()
-      : {};
-    const previousPinnedUrls = new Set(
-      Object.values(previousActivePinned).map((e) => normalizeUrl(e.url)),
-    );
-
+    // 2. Query all existing tabs
     const tabs = await chrome.tabs.query({});
     windowTabsMap.clear();
     tabStateCache.clear();
 
+    const previousActivePinned = cachedSettings.persistPinnedTabs
+      ? await getActivePinnedTabs()
+      : {};
+    const previousPinnedUrls = new Map(
+      Object.values(previousActivePinned).map((e) => [normalizeUrl(e.url), e]),
+    );
+
+    // 3. Update local state and tracking maps
     for (const tab of tabs) {
-      if (tab.id !== undefined && tab.windowId !== undefined) {
-        if (!windowTabsMap.has(tab.windowId)) windowTabsMap.set(tab.windowId, new Set());
-        windowTabsMap.get(tab.windowId)!.add(tab.id);
-        tabStateCache.set(tab.id, {
-          pinned: tab.pinned,
-          discarded: tab.discarded,
-          windowId: tab.windowId,
-        });
-      }
+      if (tab.id === undefined || tab.windowId === undefined) continue;
+
+      if (!windowTabsMap.has(tab.windowId)) windowTabsMap.set(tab.windowId, new Set());
+      windowTabsMap.get(tab.windowId)!.add(tab.id);
+
+      tabStateCache.set(tab.id, {
+        pinned: tab.pinned,
+        discarded: tab.discarded,
+        windowId: tab.windowId,
+      });
     }
 
+    // 4. Determine last focused window
     let lastFocusedId: number | undefined;
     try {
       const lastFocused = await chrome.windows.getLastFocused();
@@ -82,17 +79,21 @@ async function initializeAllTabs() {
       setLastFocusedWindowId(lastFocusedId);
     } catch {}
 
+    // 5. Sync pinned tabs and setup hibernation alarms
     const openPinnedUrls = new Set<string>();
     const newMappings: Record<string, PinnedTabEntry> = {};
 
     for (const tab of tabs) {
       if (tab.id === undefined) continue;
       const url = tab.url || tab.pendingUrl;
+
       if (tab.pinned && url) {
         if (url.startsWith("http://") || url.startsWith("https://")) {
           const norm = normalizeUrl(url);
           openPinnedUrls.add(norm);
           newMappings[tab.id.toString()] = { url, index: tab.index };
+
+          // Re-discard pinned tabs if hibernation is enabled
           if (!tab.active && !tab.discarded && cachedSettings.hibernatePinnedTabs) {
             if (tab.status === "complete") {
               chrome.tabs.discard(tab.id).catch(() => {});
@@ -105,50 +106,52 @@ async function initializeAllTabs() {
       await updateTabAlarm(tab, lastFocusedId);
     }
 
+    // 6. Restore missing pinned tabs from baseline
     const restorePromises: Promise<void>[] = [];
-    for (const url of previousPinnedUrls) {
-      if (!openPinnedUrls.has(url)) {
-        const originalEntry = Object.values(previousActivePinned).find(
-          (e) => normalizeUrl(e.url) === url,
-        );
-        if (originalEntry) {
-          const { url: originalUrl, index: originalIndex } = originalEntry;
-          const promise = new Promise<void>((resolve) => {
-            chrome.tabs.create(
-              { url: originalUrl, pinned: true, active: false, index: originalIndex },
-              (newTab) => {
-                if (chrome.runtime.lastError) {
-                  if (chrome.runtime.lastError.message?.includes("No current window")) {
-                    chrome.windows.create({ url: originalUrl }, (newWindow) => {
-                      if (newWindow?.tabs?.[0]?.id !== undefined) {
-                        chrome.tabs.update(newWindow.tabs[0].id, { pinned: true }, (updatedTab) => {
-                          if (updatedTab?.id) {
-                            newMappings[updatedTab.id.toString()] = {
-                              url: originalUrl,
-                              index: updatedTab.index,
-                            };
-                          }
-                          resolve();
-                        });
-                      } else resolve();
+    for (const [normUrl, originalEntry] of previousPinnedUrls.entries()) {
+      if (!openPinnedUrls.has(normUrl)) {
+        const promise = new Promise<void>((resolve) => {
+          chrome.tabs.create(
+            {
+              url: originalEntry.url,
+              pinned: true,
+              active: false,
+              index: originalEntry.index,
+            },
+            (newTab) => {
+              if (chrome.runtime.lastError) {
+                // Handle edge cases where current window isn't available
+                chrome.windows.create({ url: originalEntry.url }, (newWindow) => {
+                  const firstTab = newWindow?.tabs?.[0];
+                  if (firstTab?.id !== undefined) {
+                    chrome.tabs.update(firstTab.id, { pinned: true }, (updatedTab) => {
+                      if (updatedTab?.id) {
+                        newMappings[updatedTab.id.toString()] = {
+                          url: originalEntry.url,
+                          index: updatedTab.index,
+                        };
+                      }
+                      resolve();
                     });
                   } else resolve();
-                  return;
-                }
-                if (newTab?.id) {
-                  newMappings[newTab.id.toString()] = { url: originalUrl, index: newTab.index };
-                  pendingRecreationDiscards.set(newTab.id, originalUrl);
-                }
-                resolve();
-              },
-            );
-          });
-          restorePromises.push(promise);
-        }
+                });
+                return;
+              }
+              if (newTab?.id) {
+                newMappings[newTab.id.toString()] = { url: originalEntry.url, index: newTab.index };
+                pendingRecreationDiscards.set(newTab.id, originalEntry.url);
+              }
+              resolve();
+            },
+          );
+        });
+        restorePromises.push(promise);
       }
     }
 
     await Promise.all(restorePromises);
+
+    // Save synchronized mappings back to storage
     await chrome.storage.local.set({ tabstasis_active_pinned_tabs: newMappings });
     debouncedPersistState();
   } catch (error) {
@@ -166,8 +169,26 @@ chrome.storage.onChanged.addListener((changes, area) => {
   }
 });
 
-chrome.windows.onFocusChanged.addListener(() => updateAllTabAlarms());
-chrome.tabs.onActivated.addListener(() => updateAllTabAlarms());
+chrome.windows.onFocusChanged.addListener((windowId) => {
+  setLastFocusedWindowId(windowId);
+  if (cachedSettings.exemptActiveOnlyFocused) {
+    updateAllTabAlarms();
+  }
+});
+
+chrome.tabs.onActivated.addListener((activeInfo) => {
+  if (cachedSettings.exemptActiveOnlyFocused) {
+    updateAllTabAlarms();
+  } else {
+    // Update all tabs in the active window to ensure the previously active tab gets its alarm started
+    const windowTabs = windowTabsMap.get(activeInfo.windowId);
+    if (windowTabs) {
+      updateTabAlarmsByIds(Array.from(windowTabs));
+    } else {
+      updateTabAlarmsByIds([activeInfo.tabId]);
+    }
+  }
+});
 
 let sidePanelPort: chrome.runtime.Port | null = null;
 chrome.runtime.onConnect.addListener((port) => {

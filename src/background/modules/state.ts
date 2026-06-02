@@ -32,7 +32,7 @@ export function setLastFocusedWindowId(id: number | undefined) {
 /**
  * Persist critical state to session storage to survive service worker suspension.
  */
-export async function persistState() {
+async function persistState() {
   const windowTabsObj: Record<string, number[]> = {};
   for (const [winId, tabIds] of windowTabsMap.entries()) {
     windowTabsObj[winId.toString()] = Array.from(tabIds);
@@ -81,8 +81,15 @@ export async function restoreState() {
   }
 }
 
-let persistStateTimer: any = null;
+let persistStateTimer: ReturnType<typeof setTimeout> | null = null;
+
+/**
+ * Debounced persistence to session storage.
+ */
 export function debouncedPersistState() {
   if (persistStateTimer) clearTimeout(persistStateTimer);
-  persistStateTimer = setTimeout(persistState, 500);
+  persistStateTimer = setTimeout(() => {
+    persistState().catch((err) => console.error("Failed to persist state:", err));
+    persistStateTimer = null;
+  }, 500);
 }

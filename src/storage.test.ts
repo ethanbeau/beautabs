@@ -5,11 +5,11 @@ import {
   getActivePinnedTabs,
   saveActivePinnedTab,
   removeActivePinnedTab,
-  clearActivePinnedTabs,
   DEFAULT_SETTINGS,
   getFolderCustomizations,
   saveFolderCustomization,
   removeFolderCustomization,
+  invalidateCache,
   type PinnedTabEntry,
 } from "./storage";
 
@@ -56,6 +56,7 @@ vi.stubGlobal("chrome", {
 describe("Storage Module", () => {
   beforeEach(() => {
     mockStorageStore = {};
+    invalidateCache();
     vi.clearAllMocks();
   });
 
@@ -142,10 +143,6 @@ describe("Storage Module", () => {
     await removeActivePinnedTab(123);
     active = await getActivePinnedTabs();
     expect(active).toEqual({ "456": { url: "https://slack.com", index: 2 } });
-
-    await clearActivePinnedTabs();
-    active = await getActivePinnedTabs();
-    expect(active).toEqual({});
   });
 
   it("should migrate old string format to PinnedTabEntry", async () => {

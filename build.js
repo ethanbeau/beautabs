@@ -1,12 +1,38 @@
 import { rolldown, watch } from 'rolldown';
 import fs from 'fs';
 import path from 'path';
+import minifyHtml from '@minify-html/node';
+import { transform } from 'lightningcss';
 
 const isWatch = process.argv.includes('--watch');
 
-async function copyFile(src, dest) {
+async function processAsset(src, dest) {
   await fs.promises.mkdir(path.dirname(dest), { recursive: true });
-  await fs.promises.copyFile(src, dest);
+  
+  if (isWatch) {
+    await fs.promises.copyFile(src, dest);
+    return;
+  }
+
+  const ext = path.extname(src);
+  if (ext === '.html') {
+    const content = await fs.promises.readFile(src);
+    const minified = minifyHtml.minify(content, {
+      minify_css: true,
+      minify_js: true,
+    });
+    await fs.promises.writeFile(dest, minified);
+  } else if (ext === '.css') {
+    const content = await fs.promises.readFile(src);
+    const { code } = transform({
+      filename: src,
+      code: content,
+      minify: true,
+    });
+    await fs.promises.writeFile(dest, code);
+  } else {
+    await fs.promises.copyFile(src, dest);
+  }
 }
 
 async function build() {
@@ -45,8 +71,8 @@ async function build() {
       ['src/icons/icon-32.png', 'dist/icons/icon-32.png'],
       ['src/icons/icon-16.png', 'dist/icons/icon-16.png'],
     ];
-    await Promise.all(assets.map(([src, dest]) => copyFile(src, dest)));
-    console.log('Assets copied.');
+    await Promise.all(assets.map(([src, dest]) => processAsset(src, dest)));
+    console.log('Assets processed.');
   };
 
   if (isWatch) {

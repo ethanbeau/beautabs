@@ -1,5 +1,6 @@
 import { getSettings, saveSettings, DEFAULT_SETTINGS } from "../storage";
 import { applyTheme } from "../theme";
+import { isHostExempt } from "../utils";
 
 // State variables
 let originalTimeout: number = 30;
@@ -650,15 +651,8 @@ async function hibernateInactiveNow() {
       if (tab.audible && settings.exemptAudible) continue;
 
       // Exceptions list whitelist check
-      if (tab.url) {
-        const urlObj = new URL(tab.url);
-        const host = urlObj.hostname.toLowerCase();
-        const isExempt = settings.exceptionsList.some((domain) => {
-          const cleanDomain = domain.trim().toLowerCase();
-          if (!cleanDomain) return false;
-          return host === cleanDomain || host.endsWith("." + cleanDomain);
-        });
-        if (isExempt) continue;
+      if (tab.url && isHostExempt(tab.url, settings.exceptionsList)) {
+        continue;
       }
 
       // If we got here, discard it

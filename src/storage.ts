@@ -2,7 +2,6 @@ export interface Settings {
   hibernationTimeout: number; // in minutes
   exceptionsList: string[]; // list of domains that should not hibernate
   exemptAudible: boolean; // whether tabs playing audio are exempt
-  exemptPinned: boolean; // DEPRECATED: superseded by hibernatePinnedTabs
   exemptActiveOnlyFocused: boolean; // if true, only active tab of focused window is exempt
   hibernateRegularTabs: boolean; // whether non-pinned tabs are subject to hibernation timeout
   hibernatePinnedTabs: boolean; // whether pinned tabs are subject to hibernation timeout
@@ -33,7 +32,6 @@ export const DEFAULT_SETTINGS: Settings = {
   hibernationTimeout: 30,
   exceptionsList: [],
   exemptAudible: true,
-  exemptPinned: false,
   exemptActiveOnlyFocused: false,
   hibernateRegularTabs: true,
   hibernatePinnedTabs: true,
@@ -72,6 +70,11 @@ const SESSION_KEYS = {
   PENDING_RECREATION: "tabstasis_pending_recreation",
 } as const;
 
+// Cache variables to minimize storage I/O
+let cachedSettings: Settings | null = null;
+let cachedPinnedTabs: Record<string, PinnedTabEntry> | null = null;
+let cachedFolderCustomizations: Record<string, FolderCustomization> | null = null;
+
 // Safe access to chrome storage when available
 function getLocalStorage(): chrome.storage.LocalStorageArea | null {
   return typeof chrome !== "undefined" && chrome.storage?.local ? chrome.storage.local : null;
@@ -83,11 +86,11 @@ function getSessionStorage(): chrome.storage.SessionStorageArea | null {
 
 // Simple task queue to prevent storage race conditions
 class TaskQueue {
-  private queue: Promise<any> = Promise.resolve();
+  private queue: Promise<void> = Promise.resolve();
 
   enqueue<T>(task: () => Promise<T>): Promise<T> {
     const result = this.queue.then(task);
-    this.queue = result.catch(() => {});
+    this.queue = result.then(() => {}).catch(() => {});
     return result;
   }
 }
@@ -98,16 +101,22 @@ const storageQueue = new TaskQueue();
  * Retrieve the current configuration settings.
  */
 export async function getSettings(): Promise<Settings> {
+  if (cachedSettings) return cachedSettings;
+
   const store = getLocalStorage();
   if (!store) return DEFAULT_SETTINGS;
 
   const result = await store.get(STORAGE_KEYS.SETTINGS);
   const saved = result[STORAGE_KEYS.SETTINGS] || {};
+
   const merged: Settings = { ...DEFAULT_SETTINGS, ...saved };
-  // Migrate deprecated exemptPinned -> hibernatePinnedTabs
+
+  // Migration logic (removed exemptPinned from Settings type, handling legacy data)
   if (saved.exemptPinned !== undefined && saved.hibernatePinnedTabs === undefined) {
     merged.hibernatePinnedTabs = !saved.exemptPinned;
   }
+
+  cachedSettings = merged;
   return merged;
 }
 
@@ -122,7 +131,13 @@ export async function saveSettings(settings: Partial<Settings>): Promise<void> {
     const current = await getSettings();
     const updated: Settings = { ...current, ...settings };
 
+    // Cleanup deprecated legacy field if it exists in storage
+    if ("exemptPinned" in (updated as any)) {
+      delete (updated as any).exemptPinned;
+    }
+
     await store.set({ [STORAGE_KEYS.SETTINGS]: updated });
+    cachedSettings = updated;
   });
 }
 
@@ -135,17 +150,21 @@ export interface PinnedTabEntry {
  * Retrieve active pinned tab mappings (tabId as string -> PinnedTabEntry).
  */
 export async function getActivePinnedTabs(): Promise<Record<string, PinnedTabEntry>> {
+  if (cachedPinnedTabs) return { ...cachedPinnedTabs };
+
   const store = getLocalStorage();
   if (!store) return {};
 
   const result = await store.get(STORAGE_KEYS.ACTIVE_PINNED_TABS);
   const raw = result[STORAGE_KEYS.ACTIVE_PINNED_TABS] || {};
   const entries: Record<string, PinnedTabEntry> = {};
+
   for (const [key, value] of Object.entries(raw)) {
-    // Migrate old string format (url only) to new { url, index } format
     entries[key] = typeof value === "string" ? { url: value, index: 0 } : (value as PinnedTabEntry);
   }
-  return entries;
+
+  cachedPinnedTabs = entries;
+  return { ...entries };
 }
 
 /**
@@ -164,6 +183,7 @@ export async function saveActivePinnedTab(
     mappings[tabId.toString()] = { url, index };
 
     await store.set({ [STORAGE_KEYS.ACTIVE_PINNED_TABS]: mappings });
+    cachedPinnedTabs = mappings;
   });
 }
 
@@ -179,18 +199,7 @@ export async function removeActivePinnedTab(tabId: number): Promise<void> {
     delete mappings[tabId.toString()];
 
     await store.set({ [STORAGE_KEYS.ACTIVE_PINNED_TABS]: mappings });
-  });
-}
-
-/**
- * Clear all active pinned tab mappings.
- */
-export async function clearActivePinnedTabs(): Promise<void> {
-  await storageQueue.enqueue(async () => {
-    const store = getLocalStorage();
-    if (!store) return;
-
-    await store.remove(STORAGE_KEYS.ACTIVE_PINNED_TABS);
+    cachedPinnedTabs = mappings;
   });
 }
 
@@ -203,11 +212,15 @@ export interface FolderCustomization {
  * Retrieve all folder customization settings.
  */
 export async function getFolderCustomizations(): Promise<Record<string, FolderCustomization>> {
+  if (cachedFolderCustomizations) return { ...cachedFolderCustomizations };
+
   const store = getLocalStorage();
   if (!store) return {};
 
   const result = await store.get(STORAGE_KEYS.FOLDER_CUSTOMIZATIONS);
-  return result[STORAGE_KEYS.FOLDER_CUSTOMIZATIONS] || {};
+  const customs = result[STORAGE_KEYS.FOLDER_CUSTOMIZATIONS] || {};
+  cachedFolderCustomizations = customs;
+  return { ...customs };
 }
 
 /**
@@ -217,26 +230,32 @@ export async function saveFolderCustomization(
   folderId: string,
   customization: FolderCustomization,
 ): Promise<void> {
-  const store = getLocalStorage();
-  if (!store) return;
+  await storageQueue.enqueue(async () => {
+    const store = getLocalStorage();
+    if (!store) return;
 
-  const current = await getFolderCustomizations();
-  current[folderId] = customization;
+    const current = await getFolderCustomizations();
+    current[folderId] = customization;
 
-  await store.set({ [STORAGE_KEYS.FOLDER_CUSTOMIZATIONS]: current });
+    await store.set({ [STORAGE_KEYS.FOLDER_CUSTOMIZATIONS]: current });
+    cachedFolderCustomizations = current;
+  });
 }
 
 /**
  * Remove folder customization.
  */
 export async function removeFolderCustomization(folderId: string): Promise<void> {
-  const store = getLocalStorage();
-  if (!store) return;
+  await storageQueue.enqueue(async () => {
+    const store = getLocalStorage();
+    if (!store) return;
 
-  const current = await getFolderCustomizations();
-  delete current[folderId];
+    const current = await getFolderCustomizations();
+    delete current[folderId];
 
-  await store.set({ [STORAGE_KEYS.FOLDER_CUSTOMIZATIONS]: current });
+    await store.set({ [STORAGE_KEYS.FOLDER_CUSTOMIZATIONS]: current });
+    cachedFolderCustomizations = current;
+  });
 }
 
 // Session Storage Helpers
@@ -284,4 +303,13 @@ export async function saveSessionPendingRecreation(pending: Record<string, strin
   const store = getSessionStorage();
   if (!store) return;
   await store.set({ [SESSION_KEYS.PENDING_RECREATION]: pending });
+}
+
+/**
+ * Invalidate all in-memory caches (useful if external changes are detected).
+ */
+export function invalidateCache(): void {
+  cachedSettings = null;
+  cachedPinnedTabs = null;
+  cachedFolderCustomizations = null;
 }
