@@ -1,6 +1,13 @@
 const normalizationCache = new Map<string, string>();
 
 /**
+ * Utility to conditionally join class names together.
+ */
+export function cn(...classes: (string | undefined | null | false)[]): string {
+  return classes.filter(Boolean).join(" ");
+}
+
+/**
  * Helper to normalize URLs for duplicate comparison (ignores trailing slashes)
  */
 export function normalizeUrl(urlStr: string): string {

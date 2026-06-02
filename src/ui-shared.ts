@@ -1,4 +1,5 @@
 import { applyTheme } from "./theme";
+import { cn } from "./utils";
 
 export const FOLDER_SVG = `<svg viewBox="0 0 24 24" width="16" height="16"><path fill="currentColor" d="M10 4H4c-1.1 0-1.99.9-1.99 2L2 18c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2h-8l-2-2z"/></svg>`;
 export const FALLBACK_PAGE_SVG = `<svg viewBox="0 0 24 24" width="16" height="16"><path fill="currentColor" d="M14 2H6c-1.1 0-1.99.9-1.99 2L4 20c0 1.1.89 2 1.99 2H18c1.1 0 2-.9 2-2V8l-6-6zm2 16H8v-2h8v2zm0-4H8v-2h8v2zm-3-5V3.5L18.5 9H13z"/></svg>`;
@@ -136,7 +137,7 @@ export function renderSharedBreadcrumbs(
   history.forEach((item, index) => {
     const isLast = index === history.length - 1;
     const span = document.createElement("span");
-    span.className = `breadcrumb-item ${isLast ? "active" : ""}`;
+    span.className = cn("breadcrumb-item", isLast && "active");
 
     const customization = customizations[item.id];
     let displayTitle = item.title || "Home";

@@ -113,7 +113,7 @@ function displayItems(items: chrome.bookmarks.BookmarkTreeNode[], isSearchResult
     if (!item.url) {
       element.href = "#";
       element.classList.add("folder");
-      iconSpan.className += " folder";
+      iconSpan.classList.add("folder");
       const customization = folderCustomizations[item.id];
       if (customization) {
         if (customization.emoji) {

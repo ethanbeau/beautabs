@@ -1,6 +1,6 @@
 import { getSettings, saveSettings, DEFAULT_SETTINGS } from "../storage";
 import { applyTheme } from "../theme";
-import { isHostExempt } from "../utils";
+import { isHostExempt, cn } from "../utils";
 
 // State variables
 let originalTimeout: number = 30;
@@ -116,7 +116,7 @@ const btnWakeAll = document.getElementById("btn-wake-all") as HTMLButtonElement;
 // Helper to show status message
 function showStatus(text: string, type: "success" | "error") {
   statusMessage.textContent = text;
-  statusMessage.className = `status-message show ${type}`;
+  statusMessage.className = cn("status-message", "show", type);
   setTimeout(() => {
     statusMessage.classList.remove("show");
   }, 3000);
