@@ -15,7 +15,13 @@ Tab Stasis manages browser memory and protects pinned workspaces in Google Chrom
 ├── dist/                      # Compiled extension bundle
 ├── src/
 │   ├── background/
-│   │   └── worker.ts          # Background service worker
+│   │   ├── modules/           # Modularized background logic
+│   │   │   ├── hibernation.ts # Tab hibernation rules
+│   │   │   ├── navigation.ts  # Redirection and sidepanel handlers
+│   │   │   ├── pinned-tabs.ts # Pinned tab baseline protection
+│   │   │   ├── state.ts       # Service worker session state
+│   │   │   └── utils.ts       # Shared helper functions
+│   │   └── worker.ts          # Background service worker entry point
 │   ├── options/
 │   │   ├── options.html       # Options UI
 │   │   ├── options.css        # Stylesheet
@@ -38,20 +44,24 @@ Install [Node.js](https://nodejs.org) and [pnpm](https://pnpm.io).
 ### Installation
 
 1. **Clone the repository:**
+
    ```bash
    git clone <repository-url>
    cd tab-stasis
    ```
 
 2. **Install dependencies:**
+
    ```bash
    pnpm install
    ```
 
 3. **Build the extension:**
+
    ```bash
    pnpm build
    ```
+
    This compiles TS files and copies assets into the `dist/` directory.
 
 ### Loading the Extension in Google Chrome

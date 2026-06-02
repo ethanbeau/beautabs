@@ -64,21 +64,28 @@ const STORAGE_KEYS = {
   SETTINGS: "tabstasis_settings",
   ACTIVE_PINNED_TABS: "tabstasis_active_pinned_tabs",
   FOLDER_CUSTOMIZATIONS: "tabstasis_folder_customizations",
-};
+} as const;
+
+const SESSION_KEYS = {
+  WINDOW_TABS_MAP: "tabstasis_window_tabs_map",
+  TAB_STATE_CACHE: "tabstasis_tab_state_cache",
+  PENDING_RECREATION: "tabstasis_pending_recreation",
+} as const;
 
 // Safe access to chrome storage when available
-function getStorage(): chrome.storage.LocalStorageArea | null {
-  if (typeof chrome !== "undefined" && chrome.storage && chrome.storage.local) {
-    return chrome.storage.local;
-  }
-  return null;
+function getLocalStorage(): chrome.storage.LocalStorageArea | null {
+  return typeof chrome !== "undefined" && chrome.storage?.local ? chrome.storage.local : null;
+}
+
+function getSessionStorage(): chrome.storage.SessionStorageArea | null {
+  return typeof chrome !== "undefined" && chrome.storage?.session ? chrome.storage.session : null;
 }
 
 /**
  * Retrieve the current configuration settings.
  */
 export async function getSettings(): Promise<Settings> {
-  const store = getStorage();
+  const store = getLocalStorage();
   if (!store) return DEFAULT_SETTINGS;
 
   const result = await store.get(STORAGE_KEYS.SETTINGS);
@@ -95,7 +102,7 @@ export async function getSettings(): Promise<Settings> {
  * Save configuration settings.
  */
 export async function saveSettings(settings: Partial<Settings>): Promise<void> {
-  const store = getStorage();
+  const store = getLocalStorage();
   if (!store) return;
 
   const current = await getSettings();
@@ -113,7 +120,7 @@ export interface PinnedTabEntry {
  * Retrieve active pinned tab mappings (tabId as string -> PinnedTabEntry).
  */
 export async function getActivePinnedTabs(): Promise<Record<string, PinnedTabEntry>> {
-  const store = getStorage();
+  const store = getLocalStorage();
   if (!store) return {};
 
   const result = await store.get(STORAGE_KEYS.ACTIVE_PINNED_TABS);
@@ -134,7 +141,7 @@ export async function saveActivePinnedTab(
   url: string,
   index: number,
 ): Promise<void> {
-  const store = getStorage();
+  const store = getLocalStorage();
   if (!store) return;
 
   const mappings = await getActivePinnedTabs();
@@ -147,7 +154,7 @@ export async function saveActivePinnedTab(
  * Remove an active pinned tab from mapping.
  */
 export async function removeActivePinnedTab(tabId: number): Promise<void> {
-  const store = getStorage();
+  const store = getLocalStorage();
   if (!store) return;
 
   const mappings = await getActivePinnedTabs();
@@ -160,7 +167,7 @@ export async function removeActivePinnedTab(tabId: number): Promise<void> {
  * Clear all active pinned tab mappings.
  */
 export async function clearActivePinnedTabs(): Promise<void> {
-  const store = getStorage();
+  const store = getLocalStorage();
   if (!store) return;
 
   await store.remove(STORAGE_KEYS.ACTIVE_PINNED_TABS);
@@ -175,7 +182,7 @@ export interface FolderCustomization {
  * Retrieve all folder customization settings.
  */
 export async function getFolderCustomizations(): Promise<Record<string, FolderCustomization>> {
-  const store = getStorage();
+  const store = getLocalStorage();
   if (!store) return {};
 
   const result = await store.get(STORAGE_KEYS.FOLDER_CUSTOMIZATIONS);
@@ -189,7 +196,7 @@ export async function saveFolderCustomization(
   folderId: string,
   customization: FolderCustomization,
 ): Promise<void> {
-  const store = getStorage();
+  const store = getLocalStorage();
   if (!store) return;
 
   const current = await getFolderCustomizations();
@@ -202,11 +209,58 @@ export async function saveFolderCustomization(
  * Remove folder customization.
  */
 export async function removeFolderCustomization(folderId: string): Promise<void> {
-  const store = getStorage();
+  const store = getLocalStorage();
   if (!store) return;
 
   const current = await getFolderCustomizations();
   delete current[folderId];
 
   await store.set({ [STORAGE_KEYS.FOLDER_CUSTOMIZATIONS]: current });
+}
+
+// Session Storage Helpers
+
+export interface TabState {
+  pinned: boolean;
+  discarded: boolean;
+  windowId: number;
+}
+
+export async function getSessionTabStateCache(): Promise<Record<string, TabState>> {
+  const store = getSessionStorage();
+  if (!store) return {};
+  const result = await store.get(SESSION_KEYS.TAB_STATE_CACHE);
+  return result[SESSION_KEYS.TAB_STATE_CACHE] || {};
+}
+
+export async function saveSessionTabStateCache(cache: Record<string, TabState>): Promise<void> {
+  const store = getSessionStorage();
+  if (!store) return;
+  await store.set({ [SESSION_KEYS.TAB_STATE_CACHE]: cache });
+}
+
+export async function getSessionWindowTabsMap(): Promise<Record<string, number[]>> {
+  const store = getSessionStorage();
+  if (!store) return {};
+  const result = await store.get(SESSION_KEYS.WINDOW_TABS_MAP);
+  return result[SESSION_KEYS.WINDOW_TABS_MAP] || {};
+}
+
+export async function saveSessionWindowTabsMap(map: Record<string, number[]>): Promise<void> {
+  const store = getSessionStorage();
+  if (!store) return;
+  await store.set({ [SESSION_KEYS.WINDOW_TABS_MAP]: map });
+}
+
+export async function getSessionPendingRecreation(): Promise<Record<string, string>> {
+  const store = getSessionStorage();
+  if (!store) return {};
+  const result = await store.get(SESSION_KEYS.PENDING_RECREATION);
+  return result[SESSION_KEYS.PENDING_RECREATION] || {};
+}
+
+export async function saveSessionPendingRecreation(pending: Record<string, string>): Promise<void> {
+  const store = getSessionStorage();
+  if (!store) return;
+  await store.set({ [SESSION_KEYS.PENDING_RECREATION]: pending });
 }
