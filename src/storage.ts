@@ -81,6 +81,19 @@ function getSessionStorage(): chrome.storage.SessionStorageArea | null {
   return typeof chrome !== "undefined" && chrome.storage?.session ? chrome.storage.session : null;
 }
 
+// Simple task queue to prevent storage race conditions
+class TaskQueue {
+  private queue: Promise<any> = Promise.resolve();
+
+  enqueue<T>(task: () => Promise<T>): Promise<T> {
+    const result = this.queue.then(task);
+    this.queue = result.catch(() => {});
+    return result;
+  }
+}
+
+const storageQueue = new TaskQueue();
+
 /**
  * Retrieve the current configuration settings.
  */
@@ -102,13 +115,15 @@ export async function getSettings(): Promise<Settings> {
  * Save configuration settings.
  */
 export async function saveSettings(settings: Partial<Settings>): Promise<void> {
-  const store = getLocalStorage();
-  if (!store) return;
+  await storageQueue.enqueue(async () => {
+    const store = getLocalStorage();
+    if (!store) return;
 
-  const current = await getSettings();
-  const updated: Settings = { ...current, ...settings };
+    const current = await getSettings();
+    const updated: Settings = { ...current, ...settings };
 
-  await store.set({ [STORAGE_KEYS.SETTINGS]: updated });
+    await store.set({ [STORAGE_KEYS.SETTINGS]: updated });
+  });
 }
 
 export interface PinnedTabEntry {
@@ -141,36 +156,42 @@ export async function saveActivePinnedTab(
   url: string,
   index: number,
 ): Promise<void> {
-  const store = getLocalStorage();
-  if (!store) return;
+  await storageQueue.enqueue(async () => {
+    const store = getLocalStorage();
+    if (!store) return;
 
-  const mappings = await getActivePinnedTabs();
-  mappings[tabId.toString()] = { url, index };
+    const mappings = await getActivePinnedTabs();
+    mappings[tabId.toString()] = { url, index };
 
-  await store.set({ [STORAGE_KEYS.ACTIVE_PINNED_TABS]: mappings });
+    await store.set({ [STORAGE_KEYS.ACTIVE_PINNED_TABS]: mappings });
+  });
 }
 
 /**
  * Remove an active pinned tab from mapping.
  */
 export async function removeActivePinnedTab(tabId: number): Promise<void> {
-  const store = getLocalStorage();
-  if (!store) return;
+  await storageQueue.enqueue(async () => {
+    const store = getLocalStorage();
+    if (!store) return;
 
-  const mappings = await getActivePinnedTabs();
-  delete mappings[tabId.toString()];
+    const mappings = await getActivePinnedTabs();
+    delete mappings[tabId.toString()];
 
-  await store.set({ [STORAGE_KEYS.ACTIVE_PINNED_TABS]: mappings });
+    await store.set({ [STORAGE_KEYS.ACTIVE_PINNED_TABS]: mappings });
+  });
 }
 
 /**
  * Clear all active pinned tab mappings.
  */
 export async function clearActivePinnedTabs(): Promise<void> {
-  const store = getLocalStorage();
-  if (!store) return;
+  await storageQueue.enqueue(async () => {
+    const store = getLocalStorage();
+    if (!store) return;
 
-  await store.remove(STORAGE_KEYS.ACTIVE_PINNED_TABS);
+    await store.remove(STORAGE_KEYS.ACTIVE_PINNED_TABS);
+  });
 }
 
 export interface FolderCustomization {

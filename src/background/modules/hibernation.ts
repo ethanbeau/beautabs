@@ -1,5 +1,6 @@
 import { type Settings, DEFAULT_SETTINGS } from "../../storage";
 import { getAlarmName, isHostExempt } from "./utils";
+import { lastFocusedWindowId } from "./state";
 
 let cachedSettings: Settings = DEFAULT_SETTINGS;
 
@@ -12,7 +13,7 @@ export function setCachedSettings(settings: Settings) {
  */
 export async function isTabExempt(
   tab: chrome.tabs.Tab,
-  lastFocusedWindowId?: number,
+  windowIdOverride?: number,
 ): Promise<boolean> {
   if (tab.id === undefined) return true;
 
@@ -33,7 +34,7 @@ export async function isTabExempt(
   if (tab.active) {
     if (cachedSettings.exemptActiveOnlyFocused) {
       try {
-        const focusedId = lastFocusedWindowId ?? (await chrome.windows.getLastFocused()).id;
+        const focusedId = windowIdOverride ?? lastFocusedWindowId ?? (await chrome.windows.getLastFocused()).id;
         return tab.windowId === focusedId;
       } catch {
         return false;
@@ -60,13 +61,13 @@ export async function isTabExempt(
  */
 export async function updateTabAlarm(
   tab: chrome.tabs.Tab,
-  lastFocusedWindowId?: number,
+  lastFocusedWindowIdOverride?: number,
   force = false,
 ) {
   if (tab.id === undefined) return;
 
   try {
-    const exempt = await isTabExempt(tab, lastFocusedWindowId);
+    const exempt = await isTabExempt(tab, lastFocusedWindowIdOverride);
     const alarmName = getAlarmName(tab.id);
     if (exempt || tab.discarded) {
       await chrome.alarms.clear(alarmName);
@@ -96,15 +97,9 @@ export async function updateAllTabAlarms(force = false) {
   const performUpdate = async () => {
     try {
       const tabs = await chrome.tabs.query({});
-      let lastFocusedId: number | undefined;
-      try {
-        const lastFocused = await chrome.windows.getLastFocused();
-        lastFocusedId = lastFocused.id;
-      } catch {
-        // No focused window exists yet
-      }
+      const focusedId = lastFocusedWindowId;
 
-      await Promise.all(tabs.map((tab) => updateTabAlarm(tab, lastFocusedId, force)));
+      await Promise.all(tabs.map((tab) => updateTabAlarm(tab, focusedId, force)));
     } catch (error) {
       console.error("Error updating all tab alarms:", error);
     }

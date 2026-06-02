@@ -15,6 +15,7 @@ export const tabStateCache = new Map<number, TabState>();
 
 export let isInitialized = false;
 export let isBrowserStartup = true;
+export let lastFocusedWindowId: number | undefined;
 
 export function setInitialized(val: boolean) {
   isInitialized = val;
@@ -22,6 +23,10 @@ export function setInitialized(val: boolean) {
 
 export function setBrowserStartup(val: boolean) {
   isBrowserStartup = val;
+}
+
+export function setLastFocusedWindowId(id: number | undefined) {
+  lastFocusedWindowId = id;
 }
 
 /**
