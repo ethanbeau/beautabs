@@ -1,4 +1,4 @@
-import esbuild from 'esbuild';
+import { rolldown, watch } from 'rolldown';
 import fs from 'fs';
 import path from 'path';
 
@@ -7,71 +7,67 @@ const isWatch = process.argv.includes('--watch');
 async function copyFile(src, dest) {
   await fs.promises.mkdir(path.dirname(dest), { recursive: true });
   await fs.promises.copyFile(src, dest);
-  console.log(`Copied ${src} to ${dest}`);
 }
 
 async function build() {
-  const buildOptions = [
-    {
-      entryPoints: ['src/background/worker.ts'],
-      bundle: true,
-      outfile: 'dist/background/worker.js',
-      format: 'esm',
-      sourcemap: true,
-      minify: !isWatch,
-      logLevel: 'info',
+  // Clean dist directory
+  if (fs.existsSync('dist')) {
+    await fs.promises.rm('dist', { recursive: true, force: true });
+  }
+
+  const inputOptions = {
+    input: {
+      'background/worker': 'src/background/worker.ts',
+      'options/options': 'src/options/options.ts',
+      'sidepanel/sidepanel': 'src/sidepanel/sidepanel.ts',
+      'newtab/newtab': 'src/newtab/newtab.ts',
     },
-    {
-      entryPoints: ['src/options/options.ts'],
-      bundle: true,
-      outfile: 'dist/options/options.js',
-      format: 'esm',
-      sourcemap: true,
-      minify: !isWatch,
-      logLevel: 'info',
-    },
-    {
-      entryPoints: ['src/sidepanel/sidepanel.ts'],
-      bundle: true,
-      outfile: 'dist/sidepanel/sidepanel.js',
-      format: 'esm',
-      sourcemap: true,
-      minify: !isWatch,
-      logLevel: 'info',
-    },
-    {
-      entryPoints: ['src/newtab/newtab.ts'],
-      bundle: true,
-      outfile: 'dist/newtab/newtab.js',
-      format: 'esm',
-      sourcemap: true,
-      minify: !isWatch,
-      logLevel: 'info',
-    }
-  ];
+  };
+
+  const outputOptions = {
+    dir: 'dist',
+    format: 'esm',
+    sourcemap: isWatch,
+    minify: !isWatch,
+  };
 
   const copyAssets = async () => {
-    await copyFile('src/manifest.json', 'dist/manifest.json');
-    await copyFile('src/options/options.html', 'dist/options/options.html');
-    await copyFile('src/options/options.css', 'dist/options/options.css');
-    await copyFile('src/sidepanel/sidepanel.html', 'dist/sidepanel/sidepanel.html');
-    await copyFile('src/sidepanel/sidepanel.css', 'dist/sidepanel/sidepanel.css');
-    await copyFile('src/newtab/newtab.html', 'dist/newtab/newtab.html');
-    await copyFile('src/newtab/newtab.css', 'dist/newtab/newtab.css');
-    await copyFile('src/icons/icon.png', 'dist/icons/icon.png');
+    const assets = [
+      ['src/manifest.json', 'dist/manifest.json'],
+      ['src/options/options.html', 'dist/options/options.html'],
+      ['src/options/options.css', 'dist/options/options.css'],
+      ['src/sidepanel/sidepanel.html', 'dist/sidepanel/sidepanel.html'],
+      ['src/sidepanel/sidepanel.css', 'dist/sidepanel/sidepanel.css'],
+      ['src/newtab/newtab.html', 'dist/newtab/newtab.html'],
+      ['src/newtab/newtab.css', 'dist/newtab/newtab.css'],
+      ['src/icons/icon.png', 'dist/icons/icon.png'],
+      ['src/icons/icon-48.png', 'dist/icons/icon-48.png'],
+      ['src/icons/icon-32.png', 'dist/icons/icon-32.png'],
+      ['src/icons/icon-16.png', 'dist/icons/icon-16.png'],
+    ];
+    await Promise.all(assets.map(([src, dest]) => copyFile(src, dest)));
+    console.log('Assets copied.');
   };
 
   if (isWatch) {
-    const contexts = await Promise.all(buildOptions.map(opt => esbuild.context(opt)));
-    for (const ctx of contexts) {
-      await ctx.watch();
-    }
-    await copyAssets();
+    const watcher = await watch({
+      ...inputOptions,
+      output: outputOptions,
+    });
+
+    watcher.on('event', async (event) => {
+      if (event.code === 'BUNDLE_END') {
+        console.log(`Build completed in ${event.duration}ms`);
+        await copyAssets();
+      } else if (event.code === 'ERROR') {
+        console.error('Build error:', event.error);
+      }
+    });
+
     console.log('Watching files for changes...');
   } else {
-    for (const opt of buildOptions) {
-      await esbuild.build(opt);
-    }
+    const bundle = await rolldown(inputOptions);
+    await bundle.write(outputOptions);
     await copyAssets();
     console.log('Build completed successfully.');
   }
