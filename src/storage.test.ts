@@ -104,6 +104,19 @@ describe("Storage Module", () => {
     expect(settings.hibernateRegularTabs).toBe(true);
   });
 
+  it("should handle new tab clock and gradient settings", async () => {
+    await saveSettings({
+      use24HourClock: true,
+      showSeconds: true,
+      newTabBottomGradient: true,
+    });
+
+    const settings = await getSettings();
+    expect(settings.use24HourClock).toBe(true);
+    expect(settings.showSeconds).toBe(true);
+    expect(settings.newTabBottomGradient).toBe(true);
+  });
+
   it("should migrate deprecated exemptPinned to hibernatePinnedTabs", async () => {
     // Simulate old storage with exemptPinned: true but no hibernatePinnedTabs
     mockStorageStore["tabstasis_settings"] = { exemptPinned: true };

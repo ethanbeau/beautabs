@@ -21,6 +21,9 @@ export interface Settings {
   newTabAutoFocusSearch: boolean; // auto-focus the search bar when the new tab page opens
   newTabEnabled: boolean; // whether the New Tab Page override is active
   newTabCustomBackground: string | null; // base64 encoded background image or null
+  use24HourClock: boolean; // whether to use 24-hour format
+  showSeconds: boolean; // whether to show seconds on the clock
+  newTabBottomGradient: boolean; // whether to show a primary color gradient from the bottom
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -46,6 +49,9 @@ export const DEFAULT_SETTINGS: Settings = {
   newTabAutoFocusSearch: false,
   newTabEnabled: true,
   newTabCustomBackground: null,
+  use24HourClock: false,
+  showSeconds: false,
+  newTabBottomGradient: false,
 };
 
 const STORAGE_KEYS = {

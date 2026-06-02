@@ -15,6 +15,8 @@ interface BreadcrumbItem {
 let rootFolderId = "0";
 let currentFolderId = "0";
 let newTabMode: "dashboard" | "minimalist" = "dashboard";
+let use24HourClock: boolean = false;
+let showSeconds: boolean = false;
 const folderHistory: BreadcrumbItem[] = [];
 let folderCustomizations: Record<string, FolderCustomization> = {};
 
@@ -106,12 +108,13 @@ function updateClock() {
   if (newTabMode !== "minimalist" && !clockDisplay) return;
 
   const now = new Date();
-  
+
   // Format Time
   const timeStr = now.toLocaleTimeString(undefined, {
     hour: "numeric",
     minute: "2-digit",
-    hour12: true,
+    second: showSeconds ? "2-digit" : undefined,
+    hour12: !use24HourClock,
   });
   if (clockDisplay) clockDisplay.textContent = timeStr;
 
@@ -441,6 +444,8 @@ async function init() {
 
   newTabMode = settings.newTabMode || "dashboard";
   rootFolderId = settings.sidebarRootFolderId || "0";
+  use24HourClock = settings.use24HourClock === true;
+  showSeconds = settings.showSeconds === true;
 
   if (newTabMode === "minimalist") {
     newtabContainer.classList.add("mode-minimalist");
@@ -455,6 +460,13 @@ async function init() {
     document.body.style.backgroundImage = `url(${settings.newTabCustomBackground})`;
     document.body.style.backgroundSize = "cover";
     document.body.style.backgroundPosition = "center";
+  }
+
+  // Bottom gradient
+  if (settings.newTabBottomGradient === true) {
+    document.body.classList.add("bottom-gradient");
+  } else {
+    document.body.classList.remove("bottom-gradient");
   }
 
   applyTheme({

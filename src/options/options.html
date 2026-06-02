@@ -13,7 +13,7 @@
     <link rel="stylesheet" href="options.css" />
   </head>
   <body>
-    <div class="settings-container">
+    <div class="settings-container not-initialized">
       <!-- Left Sidebar Panel -->
       <aside class="settings-sidebar">
         <header class="sidebar-header">
@@ -62,15 +62,6 @@
               <path fill="currentColor" d="M18 20H4V6h9V4H4c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2v-9h-2v9zm-7.79-3.17l-1.96-2.36L5.5 18h11l-3.54-4.71zM20 4V1.01L18 1v3h-3v2h3v3h2V6h3V4h-3z" />
             </svg>
             <span>New Tab</span>
-          </button>
-          <button class="nav-tab" data-pane="exceptions" type="button">
-            <svg viewBox="0 0 24 24" width="18" height="18">
-              <path
-                fill="currentColor"
-                d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 18c-4.42 0-8-3.58-8-8 0-1.85.63-3.55 1.69-4.9L16.9 18.31C15.55 19.37 13.85 20 12 20zm4.31-3.1L5.69 7.69C6.75 6.63 8.45 6 10.3 6c4.42 0 8 3.58 8 8 0 1.85-.63 3.55-1.69 4.9z"
-              />
-            </svg>
-            <span>Exceptions</span>
           </button>
           <button class="nav-tab" data-pane="appearance" type="button">
             <svg viewBox="0 0 24 24" width="18" height="18">
@@ -260,6 +251,18 @@
                 </label>
               </div>
             </div>
+
+            <div class="setting-card">
+              <div class="setting-label card-header-label" style="margin-bottom: 12px">
+                <h3>Excepted Domains</h3>
+                <p>Prevent specific websites and domains from ever hibernating (one per line)</p>
+              </div>
+              <textarea
+                id="exceptions-input"
+                rows="8"
+                placeholder="example.com&#10;github.com"
+              ></textarea>
+            </div>
           </div>
 
           <!-- Pane 2: Pinned -->
@@ -400,26 +403,29 @@
                   <span>Auto-focus search bar on New Tab opens</span>
                 </label>
               </div>
-            </div>
-          </div>
 
-          <!-- Pane 3: Exceptions -->
-          <div id="pane-exceptions" class="tab-pane">
-            <div class="pane-header">
-              <h2>Exceptions List</h2>
-              <p>Prevent specific websites and domains from ever hibernating</p>
-            </div>
-
-            <div class="setting-card">
-              <div class="setting-label card-header-label" style="margin-bottom: 12px">
-                <h3>Excepted Domains</h3>
-                <p>Enter one domain per line (e.g., github.com, slack.com)</p>
+              <div class="checkbox-group" style="margin-top: 12px">
+                <label class="checkbox-label">
+                  <input type="checkbox" id="new-tab-bottom-gradient-input" />
+                  <span>Primary color gradient</span>
+                </label>
               </div>
-              <textarea
-                id="exceptions-input"
-                rows="8"
-                placeholder="example.com&#10;github.com"
-              ></textarea>
+
+              <div id="minimalist-clock-settings">
+                <div class="checkbox-group" style="margin-top: 12px">
+                  <label class="checkbox-label">
+                    <input type="checkbox" id="use-24hour-clock-input" />
+                    <span>Use 24-hour clock format</span>
+                  </label>
+                </div>
+
+                <div class="checkbox-group" style="margin-top: 12px">
+                  <label class="checkbox-label">
+                    <input type="checkbox" id="show-seconds-input" />
+                    <span>Show seconds on the clock</span>
+                  </label>
+                </div>
+              </div>
             </div>
           </div>
 
@@ -485,13 +491,6 @@
               </div>
               <div class="presets-row" id="accent-presets">
                 <span class="preset-label">Presets:</span>
-                <button
-                  type="button"
-                  class="preset-swatch"
-                  data-color="#3450D1"
-                  style="background-color: #3450D1"
-                  title="Electric Blue"
-                ></button>
                 <button
                   type="button"
                   class="preset-swatch"

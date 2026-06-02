@@ -25,6 +25,9 @@ let originalThemeFontSize: "small" | "medium" | "large" = "medium";
 let originalNewTabMode: "dashboard" | "minimalist" = "dashboard";
 let originalNewTabAutoFocusSearch: boolean = false;
 let originalNewTabEnabled: boolean = true;
+let originalUse24HourClock: boolean = false;
+let originalShowSeconds: boolean = false;
+let originalNewTabBottomGradient: boolean = false;
 let originalNewTabCustomBackground: string | null = null;
 let currentNewTabCustomBackground: string | null = null;
 
@@ -58,10 +61,18 @@ const sidebarShowFaviconsInput = document.getElementById(
 const sidebarRootSection = document.getElementById("sidebar-root-section") as HTMLDivElement;
 
 const newTabModeSelect = document.getElementById("new-tab-mode-select") as HTMLSelectElement;
+const minimalistClockSettings = document.getElementById(
+  "minimalist-clock-settings",
+) as HTMLDivElement;
 const newTabSearchAutoFocusInput = document.getElementById(
   "new-tab-search-autofocus-input",
 ) as HTMLInputElement;
 const newTabEnabledInput = document.getElementById("new-tab-enabled-input") as HTMLInputElement;
+const use24HourClockInput = document.getElementById("use-24hour-clock-input") as HTMLInputElement;
+const showSecondsInput = document.getElementById("show-seconds-input") as HTMLInputElement;
+const newTabBottomGradientInput = document.getElementById(
+  "new-tab-bottom-gradient-input",
+) as HTMLInputElement;
 const bgUploadBtn = document.getElementById("bg-upload-btn") as HTMLButtonElement;
 const bgUploadInput = document.getElementById("bg-upload-input") as HTMLInputElement;
 const bgClearBtn = document.getElementById("bg-clear-btn") as HTMLButtonElement;
@@ -159,6 +170,9 @@ function checkIfChanged() {
   const currentNewTabMode = newTabModeSelect.value as "dashboard" | "minimalist";
   const currentNewTabAutoFocusSearch = newTabSearchAutoFocusInput.checked;
   const currentNewTabEnabled = newTabEnabledInput.checked;
+  const currentUse24HourClock = use24HourClockInput.checked;
+  const currentShowSeconds = showSecondsInput.checked;
+  const currentNewTabBottomGradient = newTabBottomGradientInput.checked;
 
   const hasChanged =
     currentTimeout !== originalTimeout ||
@@ -180,6 +194,9 @@ function checkIfChanged() {
     currentNewTabMode !== originalNewTabMode ||
     currentNewTabAutoFocusSearch !== originalNewTabAutoFocusSearch ||
     currentNewTabEnabled !== originalNewTabEnabled ||
+    currentUse24HourClock !== originalUse24HourClock ||
+    currentShowSeconds !== originalShowSeconds ||
+    currentNewTabBottomGradient !== originalNewTabBottomGradient ||
     currentNewTabCustomBackground !== originalNewTabCustomBackground ||
     !arraysEqual(currentExceptions, originalExceptions);
 
@@ -247,6 +264,13 @@ function toggleSidebarRootVisibility(enabled: boolean) {
   }
 }
 
+function toggleMinimalistSettings() {
+  if (minimalistClockSettings) {
+    minimalistClockSettings.style.display =
+      newTabModeSelect.value === "minimalist" ? "block" : "none";
+  }
+}
+
 // Apply real-time preview of settings
 function previewTheme() {
   applyTheme({
@@ -286,6 +310,9 @@ async function loadConfig() {
     originalNewTabMode = settings.newTabMode || "dashboard";
     originalNewTabAutoFocusSearch = settings.newTabAutoFocusSearch === true;
     originalNewTabEnabled = settings.newTabEnabled !== false;
+    originalUse24HourClock = settings.use24HourClock === true;
+    originalShowSeconds = settings.showSeconds === true;
+    originalNewTabBottomGradient = settings.newTabBottomGradient === true;
     originalNewTabCustomBackground = settings.newTabCustomBackground || null;
     currentNewTabCustomBackground = originalNewTabCustomBackground;
 
@@ -309,6 +336,9 @@ async function loadConfig() {
     newTabModeSelect.value = originalNewTabMode;
     newTabSearchAutoFocusInput.checked = originalNewTabAutoFocusSearch;
     newTabEnabledInput.checked = originalNewTabEnabled;
+    use24HourClockInput.checked = originalUse24HourClock;
+    showSecondsInput.checked = originalShowSeconds;
+    newTabBottomGradientInput.checked = originalNewTabBottomGradient;
 
     if (currentNewTabCustomBackground) {
       bgPreviewImg.src = currentNewTabCustomBackground;
@@ -324,6 +354,7 @@ async function loadConfig() {
     sidebarRootSelect.value = originalSidebarRootFolderId;
 
     toggleSidebarRootVisibility(originalEnableSidebar);
+    toggleMinimalistSettings();
 
     // Apply theme
     applyTheme({
@@ -333,6 +364,11 @@ async function loadConfig() {
       themeMode: originalThemeMode,
       themeFontSize: originalThemeFontSize,
     });
+
+    const settingsContainer = document.querySelector(".settings-container") as HTMLDivElement;
+    if (settingsContainer) {
+      settingsContainer.classList.remove("not-initialized");
+    }
 
     updatePresetSwatchesVisuals();
     checkIfChanged();
@@ -371,6 +407,9 @@ async function saveConfig() {
   const newTabMode = newTabModeSelect.value as "dashboard" | "minimalist";
   const newTabAutoFocusSearch = newTabSearchAutoFocusInput.checked;
   const newTabEnabled = newTabEnabledInput.checked;
+  const use24HourClock = use24HourClockInput.checked;
+  const showSeconds = showSecondsInput.checked;
+  const newTabBottomGradient = newTabBottomGradientInput.checked;
 
   try {
     await saveSettings({
@@ -394,6 +433,9 @@ async function saveConfig() {
       newTabMode,
       newTabAutoFocusSearch,
       newTabEnabled,
+      use24HourClock,
+      showSeconds,
+      newTabBottomGradient,
       newTabCustomBackground: currentNewTabCustomBackground,
     });
 
@@ -419,6 +461,9 @@ async function saveConfig() {
     originalNewTabMode = newTabMode;
     originalNewTabAutoFocusSearch = newTabAutoFocusSearch;
     originalNewTabEnabled = newTabEnabled;
+    originalUse24HourClock = use24HourClock;
+    originalShowSeconds = showSeconds;
+    originalNewTabBottomGradient = newTabBottomGradient;
     originalNewTabCustomBackground = currentNewTabCustomBackground;
 
     checkIfChanged();
@@ -687,9 +732,15 @@ persistPinnedInput.addEventListener("change", checkIfChanged);
 sidebarRootSelect.addEventListener("change", checkIfChanged);
 sidebarSearchAutoFocusInput.addEventListener("change", checkIfChanged);
 sidebarShowFaviconsInput.addEventListener("change", checkIfChanged);
-newTabModeSelect.addEventListener("change", checkIfChanged);
+newTabModeSelect.addEventListener("change", () => {
+  toggleMinimalistSettings();
+  checkIfChanged();
+});
 newTabSearchAutoFocusInput.addEventListener("change", checkIfChanged);
 newTabEnabledInput.addEventListener("change", checkIfChanged);
+use24HourClockInput.addEventListener("change", checkIfChanged);
+showSecondsInput.addEventListener("change", checkIfChanged);
+newTabBottomGradientInput.addEventListener("change", checkIfChanged);
 
 enableSidebarInput.addEventListener("change", () => {
   toggleSidebarRootVisibility(enableSidebarInput.checked);
