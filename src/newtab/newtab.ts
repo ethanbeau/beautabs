@@ -341,7 +341,7 @@ function displayItems(items: chrome.bookmarks.BookmarkTreeNode[], isSearchResult
 async function renderFolder(folderId: string) {
   currentFolderId = folderId;
   searchInput.value = "";
-  searchFilters.style.display = "none";
+  searchFilters.classList.remove("visible");
 
   try {
     const children = await chrome.bookmarks.getChildren(folderId);
@@ -411,12 +411,12 @@ async function performSearch() {
   }
 
   if (!query && activeSearchFilter !== "recent") {
-    searchFilters.style.display = "none";
+    searchFilters.classList.remove("visible");
     renderFolder(currentFolderId);
     return;
   }
 
-  searchFilters.style.display = "flex";
+  searchFilters.classList.add("visible");
 
   try {
     let results: chrome.bookmarks.BookmarkTreeNode[] = [];
@@ -704,23 +704,30 @@ document.addEventListener("keydown", async (e) => {
       if (id) {
         const nodes = await chrome.bookmarks.get(id);
         const item = nodes[0];
-        if (item.url) window.location.href = item.url;
-        else {
+        if (item.url) {
+          window.location.href = item.url;
+        } else {
           folderHistory.push({ id: item.id, title: item.title || "Folder" });
           renderFolder(item.id);
         }
       }
     } else if (searchInput.value.trim()) {
-      // Open first search result with URL
+      // Open first search result (bookmark or folder)
       e.preventDefault();
-      const firstWithUrl = Array.from(items).find((item) => !item.classList.contains("folder"));
+      const firstResult = items[0];
 
-      if (firstWithUrl) {
-        const id = firstWithUrl.dataset.id;
+      if (firstResult) {
+        const id = firstResult.dataset.id;
         if (id) {
           const nodes = await chrome.bookmarks.get(id);
-          if (nodes[0] && nodes[0].url) {
-            window.location.href = nodes[0].url;
+          const item = nodes[0];
+          if (item) {
+            if (item.url) {
+              window.location.href = item.url;
+            } else {
+              folderHistory.push({ id: item.id, title: item.title || "Folder" });
+              renderFolder(item.id);
+            }
           }
         }
       }
