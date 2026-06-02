@@ -14,6 +14,8 @@ interface BreadcrumbItem {
 // State management
 let rootFolderId = "0"; // Customizable Root folder ID
 let currentFolderId = "0"; // Current folder ID
+let searchOriginFolderId: string | null = null;
+let searchOriginHistory: BreadcrumbItem[] = [];
 let sidebarShowFavicons = true; // Flag to show website favicons
 const folderHistory: BreadcrumbItem[] = [];
 
@@ -114,11 +116,16 @@ function getFaviconUrl(pageUrl: string): string {
 /**
  * Render folder contents based on folderId.
  */
-async function renderFolder(folderId: string) {
+async function renderFolder(folderId: string, fromSearch = false) {
   try {
     currentFolderId = folderId;
     searchInput.value = "";
     clearSearchBtn.style.display = "none";
+
+    if (!fromSearch) {
+      searchOriginFolderId = null;
+      searchOriginHistory = [];
+    }
 
     // Hide search filters when entering a folder
     searchFilters.style.display = "none";
@@ -340,7 +347,7 @@ function displayItems(items: chrome.bookmarks.BookmarkTreeNode[], isSearchResult
         e.preventDefault();
         // Go into folder
         folderHistory.push({ id: item.id, title: item.title || "Folder" });
-        renderFolder(item.id);
+        renderFolder(item.id, searchInput.value.trim().length > 0);
       });
     } else {
       // It's a bookmark file
@@ -382,6 +389,7 @@ function displayItems(items: chrome.bookmarks.BookmarkTreeNode[], isSearchResult
     deleteBtn.title = "Delete";
     deleteBtn.innerHTML = TRASH_SVG;
     deleteBtn.draggable = false;
+    deleteBtn.tabIndex = -1;
     deleteBtn.addEventListener("click", async (e) => {
       e.stopPropagation();
       e.preventDefault();
@@ -512,15 +520,37 @@ function showEmptyState(message: string) {
 async function performSearch() {
   const query = searchInput.value.trim();
 
+  // Capture search origin if starting a new search
+  if (query && !searchOriginFolderId) {
+    searchOriginFolderId = currentFolderId;
+    searchOriginHistory = [...folderHistory];
+  }
+
   // Toggle search filters display
   if (query || activeSearchFilter === "recent") {
     searchFilters.style.display = "flex";
+    searchFilters.querySelectorAll(".filter-chip").forEach((chip) => {
+      if (chip.getAttribute("data-filter") === activeSearchFilter) {
+        chip.classList.add("active");
+      } else {
+        chip.classList.remove("active");
+      }
+    });
   } else {
     searchFilters.style.display = "none";
   }
 
   if (!query && activeSearchFilter !== "recent") {
     clearSearchBtn.style.display = "none";
+
+    // Restore search origin if we have one
+    if (searchOriginFolderId) {
+      currentFolderId = searchOriginFolderId;
+      folderHistory.splice(0, folderHistory.length, ...searchOriginHistory);
+      searchOriginFolderId = null;
+      searchOriginHistory = [];
+    }
+
     renderFolder(currentFolderId);
     return;
   }
@@ -947,17 +977,8 @@ searchInput.addEventListener("keydown", async (e) => {
   } else if (e.key === "Escape") {
     e.preventDefault();
     searchInput.value = "";
-    clearSearchBtn.style.display = "none";
     activeSearchFilter = "all";
-    searchFilters.style.display = "none";
-    searchFilters.querySelectorAll(".filter-chip").forEach((chip) => {
-      if (chip.getAttribute("data-filter") === "all") {
-        chip.classList.add("active");
-      } else {
-        chip.classList.remove("active");
-      }
-    });
-    renderFolder(currentFolderId);
+    performSearch();
     searchInput.blur();
   } else if (e.key === "Enter") {
     e.preventDefault();
@@ -978,7 +999,7 @@ searchInput.addEventListener("keydown", async (e) => {
               renderFolder(currentFolderId);
             } else {
               folderHistory.push({ id: item.id, title: item.title || "Folder" });
-              renderFolder(item.id);
+              renderFolder(item.id, true);
             }
           }
         } catch (error) {
@@ -995,15 +1016,21 @@ searchInput.addEventListener("keydown", async (e) => {
           } else {
             results = await chrome.bookmarks.search(query);
           }
-          const firstBookmark = results.find((item) => item.url);
-          if (firstBookmark && firstBookmark.url) {
-            chrome.tabs.create({ url: firstBookmark.url });
-            searchInput.value = "";
-            clearSearchBtn.style.display = "none";
-            renderFolder(currentFolderId);
+
+          if (results.length > 0) {
+            const firstItem = results[0];
+            if (firstItem.url) {
+              chrome.tabs.create({ url: firstItem.url });
+              searchInput.value = "";
+              clearSearchBtn.style.display = "none";
+              renderFolder(currentFolderId);
+            } else {
+              folderHistory.push({ id: firstItem.id, title: firstItem.title || "Folder" });
+              renderFolder(firstItem.id, true);
+            }
           }
         } catch (error) {
-          console.error("Error opening bookmark on Enter fallback:", error);
+          console.error("Error opening first result on Enter fallback:", error);
         }
       }
     }
@@ -1012,17 +1039,8 @@ searchInput.addEventListener("keydown", async (e) => {
 
 clearSearchBtn.addEventListener("click", () => {
   searchInput.value = "";
-  clearSearchBtn.style.display = "none";
   activeSearchFilter = "all";
-  searchFilters.style.display = "none";
-  searchFilters.querySelectorAll(".filter-chip").forEach((chip) => {
-    if (chip.getAttribute("data-filter") === "all") {
-      chip.classList.add("active");
-    } else {
-      chip.classList.remove("active");
-    }
-  });
-  renderFolder(currentFolderId);
+  performSearch();
   searchInput.focus();
 });
 

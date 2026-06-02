@@ -14,6 +14,8 @@ interface BreadcrumbItem {
 // State management
 let rootFolderId = "0";
 let currentFolderId = "0";
+let searchOriginFolderId: string | null = null;
+let searchOriginHistory: BreadcrumbItem[] = [];
 let newTabMode: "dashboard" | "minimalist" = "dashboard";
 let use24HourClock: boolean = false;
 let showSeconds: boolean = false;
@@ -71,30 +73,23 @@ const ctxCustomizeFolder = document.getElementById("ctx-customize-folder") as HT
 const ctxDeleteItem = document.getElementById("ctx-delete-item") as HTMLButtonElement;
 const ctxSep1 = document.getElementById("ctx-sep-1") as HTMLDivElement;
 
-const bgCtxAddBookmark = document.getElementById("bg-ctx-add-bookmark") as HTMLButtonElement;
-const bgCtxAddFolder = document.getElementById("bg-ctx-add-folder") as HTMLButtonElement;
-
 // Search chips
 const searchFilters = document.getElementById("search-filters") as HTMLDivElement;
-const quickStatsText = document.getElementById("quick-stats-text") as HTMLSpanElement;
 
-// Icons (SVG strings)
-const FOLDER_SVG = `<svg viewBox="0 0 24 24"><path fill="currentColor" d="M10 4H4c-1.1 0-1.99.9-1.99 2L2 18c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2h-8l-2-2z"/></svg>`;
-const FALLBACK_PAGE_SVG = `<svg viewBox="0 0 24 24"><path fill="currentColor" d="M14 2H6c-1.1 0-1.99.9-1.99 2L4 20c0 1.1.89 2 1.99 2H18c1.1 0 2-.9 2-2V8l-6-6zm2 16H8v-2h8v2zm0-4H8v-2h8v2zm-3-5V3.5L18.5 9H13z"/></svg>`;
-
-// Internal state
+let activeSearchFilter: "all" | "folders" | "bookmarks" | "recent" = "all";
 let selectedNodeId: string | null = null;
 let selectedNodeUrl: string | null = null;
 let selectedNodeTitle: string = "";
-let dialogMode: "add" | "edit" = "add";
-let addMode: "bookmark" | "folder" = "bookmark";
-let activeSearchFilter: "all" | "folders" | "bookmarks" | "recent" = "all";
-let selectedEmoji: string = "📁";
-let selectedColor: string = "default";
 let activeKeyboardIndex: number = -1;
 
+// Icons
+const FOLDER_SVG = `<svg viewBox="0 0 24 24" width="48" height="48"><path fill="currentColor" d="M10 4H4c-1.1 0-1.99.9-1.99 2L2 18c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2h-8l-2-2z"/></svg>`;
+const FALLBACK_PAGE_SVG = `<svg viewBox="0 0 24 24" width="32" height="32"><path fill="currentColor" d="M14 2H6c-1.1 0-1.99.9-1.99 2L4 20c0 1.1.89 2 1.99 2H18c1.1 0 2-.9 2-2V8l-6-6zm2 16H8v-2h8v2zm0-4H8v-2h8v2zm-3-5V3.5L18.5 9H13z"/></svg>`;
+
+const quickStatsText = document.getElementById("quick-stats-text") as HTMLSpanElement;
+
 /**
- * Favicon URL generation
+ * Generate secure Manifest V3 favicon URL
  */
 function getFaviconUrl(pageUrl: string): string {
   try {
@@ -264,7 +259,7 @@ function displayItems(items: chrome.bookmarks.BookmarkTreeNode[], isSearchResult
         window.location.href = item.url;
       } else {
         folderHistory.push({ id: item.id, title: item.title || "Folder" });
-        renderFolder(item.id);
+        renderFolder(item.id, searchInput.value.trim().length > 0);
       }
     });
 
@@ -338,10 +333,16 @@ function displayItems(items: chrome.bookmarks.BookmarkTreeNode[], isSearchResult
 /**
  * Folder rendering
  */
-async function renderFolder(folderId: string) {
+async function renderFolder(folderId: string, fromSearch = false) {
   currentFolderId = folderId;
   searchInput.value = "";
   searchFilters.classList.remove("visible");
+  clearSearchBtn.style.display = "none";
+
+  if (!fromSearch) {
+    searchOriginFolderId = null;
+    searchOriginHistory = [];
+  }
 
   try {
     const children = await chrome.bookmarks.getChildren(folderId);
@@ -400,6 +401,12 @@ function hideContextMenus() {
 async function performSearch() {
   const query = searchInput.value.trim();
 
+  // Capture search origin if starting a new search
+  if (query && !searchOriginFolderId) {
+    searchOriginFolderId = currentFolderId;
+    searchOriginHistory = [...folderHistory];
+  }
+
   if (newTabMode === "minimalist") {
     if (query) {
       newtabContainer.classList.add("mode-dashboard");
@@ -412,11 +419,29 @@ async function performSearch() {
 
   if (!query && activeSearchFilter !== "recent") {
     searchFilters.classList.remove("visible");
+    clearSearchBtn.style.display = "none";
+
+    // Restore search origin if we have one
+    if (searchOriginFolderId) {
+      currentFolderId = searchOriginFolderId;
+      folderHistory.splice(0, folderHistory.length, ...searchOriginHistory);
+      searchOriginFolderId = null;
+      searchOriginHistory = [];
+    }
+
     renderFolder(currentFolderId);
     return;
   }
 
   searchFilters.classList.add("visible");
+  searchFilters.querySelectorAll(".filter-chip").forEach((chip) => {
+    if ((chip as HTMLElement).dataset.filter === activeSearchFilter) {
+      chip.classList.add("active");
+    } else {
+      chip.classList.remove("active");
+    }
+  });
+  clearSearchBtn.style.display = "block";
 
   try {
     let results: chrome.bookmarks.BookmarkTreeNode[] = [];
@@ -494,29 +519,44 @@ async function init() {
     customFontUrl: settings.customFontUrl,
   });
 
-  // Load root folder
-  try {
-    const nodes = await chrome.bookmarks.get(rootFolderId);
-    folderHistory.push({ id: rootFolderId, title: nodes[0].title || "Home" });
-  } catch {
-    folderHistory.push({ id: "0", title: "Home" });
-    rootFolderId = "0";
-  }
-
-  await renderFolder(rootFolderId);
-
-  // Reveal UI
+  // Reveal UI immediately after settings and theme are ready
   newtabContainer.classList.remove("not-initialized");
 
+  // Populate folder history and render
+  try {
+    if (rootFolderId === "0") {
+      folderHistory.push({ id: "0", title: "Home" });
+      renderFolder("0");
+    } else {
+      try {
+        const nodes = await chrome.bookmarks.get(rootFolderId);
+        if (nodes && nodes.length > 0) {
+          folderHistory.push({ id: rootFolderId, title: nodes[0].title || "Bookmarks" });
+        } else {
+          folderHistory.push({ id: rootFolderId, title: "Bookmarks" });
+        }
+      } catch {
+        folderHistory.push({ id: rootFolderId, title: "Bookmarks" });
+      }
+      renderFolder(rootFolderId);
+    }
+  } catch (err) {
+    console.error("Initial folder render failed, falling back to Home:", err);
+    if (rootFolderId !== "0") {
+      folderHistory.length = 0;
+      folderHistory.push({ id: "0", title: "Home" });
+      renderFolder("0");
+    }
+  }
+
   if (settings.newTabAutoFocusSearch === true) {
-    // A small delay after removing 'not-initialized' to ensure element is visible/focusable
+    // A small delay to ensure element is focusable
     setTimeout(() => {
       searchInput.focus();
-      // Double check focus - some browsers need a second attempt
       if (document.activeElement !== searchInput) {
         searchInput.focus();
       }
-    }, 200);
+    }, 50);
   }
 
   updateClock();
@@ -529,10 +569,18 @@ document.addEventListener("click", hideContextMenus);
 
 optionsBtn.addEventListener("click", () => chrome.runtime.openOptionsPage());
 
+clearSearchBtn.addEventListener("click", () => {
+  searchInput.value = "";
+  activeSearchFilter = "all";
+  performSearch();
+  searchInput.focus();
+});
+
 searchInput.addEventListener("input", performSearch);
 searchInput.addEventListener("keydown", (e) => {
   if (e.key === "Escape") {
     searchInput.value = "";
+    activeSearchFilter = "all";
     performSearch();
     searchInput.blur();
   }
@@ -558,98 +606,108 @@ ctxOpenIncognito.addEventListener("click", () => {
 });
 
 ctxCopyUrl.addEventListener("click", () => {
-  if (selectedNodeUrl) navigator.clipboard.writeText(selectedNodeUrl);
+  if (selectedNodeUrl) {
+    navigator.clipboard.writeText(selectedNodeUrl);
+    hideContextMenus();
+  }
 });
 
 ctxCopyMarkdown.addEventListener("click", () => {
-  if (selectedNodeUrl) navigator.clipboard.writeText(`[${selectedNodeTitle}](${selectedNodeUrl})`);
-});
-
-ctxDeleteItem.addEventListener("click", async () => {
-  if (!selectedNodeId) return;
-  if (confirm(`Delete "${selectedNodeTitle}"?`)) {
-    if (selectedNodeUrl) await chrome.bookmarks.remove(selectedNodeId);
-    else await chrome.bookmarks.removeTree(selectedNodeId);
-    renderFolder(currentFolderId);
+  if (selectedNodeUrl) {
+    const md = `[${selectedNodeTitle}](${selectedNodeUrl})`;
+    navigator.clipboard.writeText(md);
+    hideContextMenus();
   }
 });
 
 ctxEditItem.addEventListener("click", () => {
-  if (!selectedNodeId) return;
-  dialogMode = "edit";
-  addMode = selectedNodeUrl ? "bookmark" : "folder";
-  dialogTitle.textContent = selectedNodeUrl ? "Edit Bookmark" : "Edit Folder";
-  itemNameInput.value = selectedNodeTitle;
-  if (selectedNodeUrl) {
-    urlFormGroup.style.display = "block";
-    itemUrlInput.value = selectedNodeUrl;
-  } else {
-    urlFormGroup.style.display = "none";
+  if (selectedNodeId) {
+    itemNameInput.value = selectedNodeTitle;
+    itemUrlInput.value = selectedNodeUrl || "";
+    urlFormGroup.style.display = selectedNodeUrl ? "block" : "none";
+    dialogTitle.textContent = selectedNodeUrl ? "Edit Bookmark" : "Edit Folder";
+    addItemDialog.showModal();
+    hideContextMenus();
   }
-  addItemDialog.showModal();
 });
 
 ctxCustomizeFolder.addEventListener("click", () => {
-  if (!selectedNodeId) return;
-  const custom = folderCustomizations[selectedNodeId] || {};
-  selectedEmoji = custom.emoji || "📁";
-  selectedColor = custom.color || "default";
-  customizeFolderNameNode.textContent = selectedNodeTitle;
-  updateCustomizeHighlights();
-  customizeFolderDialog.showModal();
+  if (selectedNodeId) {
+    customizeFolderNameNode.textContent = selectedNodeTitle;
+    // Highlight existing emoji/color if any
+    const customization = folderCustomizations[selectedNodeId];
+    emojiGrid.querySelectorAll(".emoji-btn").forEach((btn) => {
+      btn.classList.toggle(
+        "active",
+        (btn as HTMLButtonElement).dataset.emoji === customization?.emoji,
+      );
+    });
+    colorDotGrid.querySelectorAll(".color-dot-btn").forEach((btn) => {
+      btn.classList.toggle(
+        "active",
+        (btn as HTMLButtonElement).dataset.color === (customization?.color || "default"),
+      );
+    });
+    customizeFolderDialog.showModal();
+    hideContextMenus();
+  }
 });
 
-// Dialog actions (only edit remains active)
+ctxDeleteItem.addEventListener("click", async () => {
+  if (selectedNodeId) {
+    const confirmed = confirm(`Are you sure you want to delete "${selectedNodeTitle}"?`);
+    if (confirmed) {
+      if (selectedNodeUrl) {
+        await chrome.bookmarks.remove(selectedNodeId);
+      } else {
+        await chrome.bookmarks.removeTree(selectedNodeId);
+      }
+      renderFolder(currentFolderId);
+    }
+    hideContextMenus();
+  }
+});
+
 addItemForm.addEventListener("submit", async (e) => {
   e.preventDefault();
-  const title = itemNameInput.value.trim();
-  const url = itemUrlInput.value.trim();
-  if (!title) return;
-
-  if (dialogMode === "edit" && selectedNodeId) {
-    await chrome.bookmarks.update(selectedNodeId, {
-      title,
-      url: addMode === "folder" ? undefined : url,
-    });
+  if (selectedNodeId) {
+    const title = itemNameInput.value;
+    const url = itemUrlInput.value;
+    await chrome.bookmarks.update(selectedNodeId, { title, url });
+    renderFolder(currentFolderId);
   }
   addItemDialog.close();
-  renderFolder(currentFolderId);
 });
 
 dialogCancelBtn.addEventListener("click", () => addItemDialog.close());
 
-// Customization dialog
-function updateCustomizeHighlights() {
-  emojiGrid.querySelectorAll(".emoji-btn").forEach((b) => {
-    if ((b as HTMLButtonElement).dataset.emoji === selectedEmoji) b.classList.add("active");
-    else b.classList.remove("active");
-  });
-  colorDotGrid.querySelectorAll(".color-dot-btn").forEach((b) => {
-    if ((b as HTMLButtonElement).dataset.color === selectedColor) b.classList.add("active");
-    else b.classList.remove("active");
-  });
-}
-
+// Emoji selection
 emojiGrid.addEventListener("click", (e) => {
   const btn = (e.target as HTMLElement).closest(".emoji-btn") as HTMLButtonElement;
   if (btn) {
-    selectedEmoji = btn.dataset.emoji || "📁";
-    updateCustomizeHighlights();
+    emojiGrid.querySelectorAll(".emoji-btn").forEach((b) => b.classList.remove("active"));
+    btn.classList.add("active");
   }
 });
 
+// Color selection
 colorDotGrid.addEventListener("click", (e) => {
   const btn = (e.target as HTMLElement).closest(".color-dot-btn") as HTMLButtonElement;
   if (btn) {
-    selectedColor = btn.dataset.color || "default";
-    updateCustomizeHighlights();
+    colorDotGrid.querySelectorAll(".color-dot-btn").forEach((b) => b.classList.remove("active"));
+    btn.classList.add("active");
   }
 });
 
 customizeFolderForm.addEventListener("submit", async (e) => {
   e.preventDefault();
   if (selectedNodeId) {
-    await saveFolderCustomization(selectedNodeId, { emoji: selectedEmoji, color: selectedColor });
+    const activeEmojiBtn = emojiGrid.querySelector(".emoji-btn.active") as HTMLButtonElement;
+    const activeColorBtn = colorDotGrid.querySelector(".color-dot-btn.active") as HTMLButtonElement;
+    const emoji = activeEmojiBtn ? activeEmojiBtn.dataset.emoji || null : null;
+    const color = activeColorBtn ? activeColorBtn.dataset.color || "default" : "default";
+
+    await saveFolderCustomization(selectedNodeId, { emoji, color });
     folderCustomizations = await getFolderCustomizations();
     renderFolder(currentFolderId);
   }
@@ -708,7 +766,7 @@ document.addEventListener("keydown", async (e) => {
           window.location.href = item.url;
         } else {
           folderHistory.push({ id: item.id, title: item.title || "Folder" });
-          renderFolder(item.id);
+          renderFolder(item.id, searchInput.value.trim().length > 0);
         }
       }
     } else if (searchInput.value.trim()) {
@@ -726,7 +784,7 @@ document.addEventListener("keydown", async (e) => {
               window.location.href = item.url;
             } else {
               folderHistory.push({ id: item.id, title: item.title || "Folder" });
-              renderFolder(item.id);
+              renderFolder(item.id, true);
             }
           }
         }
@@ -748,32 +806,20 @@ document.addEventListener("keydown", async (e) => {
     if (document.activeElement?.tagName === "INPUT") return;
     e.preventDefault();
     if (items.length === 0) return;
-    // Estimate columns
-    const gridComputed = window.getComputedStyle(bookmarksGrid);
-    const columns = gridComputed.getPropertyValue("grid-template-columns").split(" ").length;
+    // Grid math
+    const grid = bookmarksGrid;
+    const style = window.getComputedStyle(grid);
+    const columns = style.getPropertyValue("grid-template-columns").split(" ").length;
     activeKeyboardIndex = Math.min(items.length - 1, activeKeyboardIndex + columns);
-    if (activeKeyboardIndex < 0) activeKeyboardIndex = 0;
     updateKeyboardSelection();
   } else if (e.key === "ArrowUp") {
     if (document.activeElement?.tagName === "INPUT") return;
     e.preventDefault();
     if (items.length === 0) return;
-    const gridComputed = window.getComputedStyle(bookmarksGrid);
-    const columns = gridComputed.getPropertyValue("grid-template-columns").split(" ").length;
-    if (activeKeyboardIndex - columns >= 0) {
-      activeKeyboardIndex -= columns;
-    }
+    const grid = bookmarksGrid;
+    const style = window.getComputedStyle(grid);
+    const columns = style.getPropertyValue("grid-template-columns").split(" ").length;
+    activeKeyboardIndex = Math.max(0, activeKeyboardIndex - columns);
     updateKeyboardSelection();
-  } else if (e.key === "Backspace" && folderHistory.length > 1) {
-    if (document.activeElement?.tagName === "INPUT") return;
-    folderHistory.pop();
-    renderFolder(folderHistory[folderHistory.length - 1].id);
-  }
-
-  // Quick search focus
-  if (e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) {
-    if (document.activeElement?.tagName !== "INPUT") {
-      searchInput.focus();
-    }
   }
 });

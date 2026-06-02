@@ -92,10 +92,9 @@ body.bottom-gradient::after {
   flex-direction: column;
   position: relative;
   opacity: 1;
-  transition: opacity 0.2s ease-in;
+  transition: opacity 0.12s ease-out;
   overflow: hidden; /* Prevent container-level scroll */
 }
-
 .newtab-container.not-initialized {
   opacity: 0;
   transition: none;

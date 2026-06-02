@@ -571,9 +571,11 @@ dialog.custom-dialog::backdrop {
 
 .item-delete-btn {
   position: absolute;
-  right: -36px;
+  right: 8px;
   top: 50%;
-  transform: translateY(-50%);
+  transform: translateY(-50%) scale(0.8);
+  opacity: 0;
+  pointer-events: none;
   background-color: var(--bg-secondary);
   color: var(--text-secondary);
   border: 1px solid var(--border-color);
@@ -585,7 +587,8 @@ dialog.custom-dialog::backdrop {
   justify-content: center;
   cursor: pointer;
   transition:
-    right 0.2s cubic-bezier(0.16, 1, 0.3, 1),
+    opacity 0.2s ease,
+    transform 0.2s cubic-bezier(0.16, 1, 0.3, 1),
     background-color 0.2s,
     color 0.2s,
     border-color 0.2s;
@@ -593,8 +596,11 @@ dialog.custom-dialog::backdrop {
   z-index: 2;
 }
 
-body:not(.sidebar-dragging) .list-item:hover .item-delete-btn {
-  right: 8px;
+body:not(.sidebar-dragging) .list-item:hover .item-delete-btn,
+.list-item:focus-within .item-delete-btn {
+  opacity: 1;
+  transform: translateY(-50%) scale(1);
+  pointer-events: auto;
 }
 
 .item-delete-btn:hover {
