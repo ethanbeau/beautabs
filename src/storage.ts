@@ -15,8 +15,8 @@ export interface Settings {
   hibernateOnlyOnBattery: boolean; // suspend hibernation when plugged in
   sidebarSearchAutoFocus: boolean; // auto-focus search bar when sidebar opens
   sidebarShowFavicons: boolean; // show favicons in the sidebar bookmark items
-  themeMode: "system" | "light" | "dark"; // theme color scheme preference
-  themeFontSize: "small" | "medium" | "large"; // layout font size setting
+  themeMode: "system" | "light" | "dark"; // theme color preference
+  themeFontSize: "small" | "medium" | "large"; // theme font size preference
   newTabMode: "dashboard" | "minimalist"; // presentation style for the new tab page override
   newTabAutoFocusSearch: boolean; // auto-focus the search bar when the new tab page opens
   newTabEnabled: boolean; // whether the New Tab Page override is active
