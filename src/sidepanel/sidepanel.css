@@ -788,4 +788,3 @@ body:not(.sidebar-dragging) .list-item:hover .item-delete-btn {
     0 0 0 2px var(--accent-glow) !important;
   transform: translateY(-1px);
 }
-

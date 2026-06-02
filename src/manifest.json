@@ -3,14 +3,7 @@
   "name": "Tab Stasis",
   "version": "1.0.0",
   "description": "Auto-hibernate inactive tabs and safeguard pinned tabs as workspace baselines.",
-  "permissions": [
-    "tabs",
-    "storage",
-    "alarms",
-    "sidePanel",
-    "bookmarks",
-    "favicon"
-  ],
+  "permissions": ["tabs", "storage", "alarms", "sidePanel", "bookmarks", "favicon"],
   "icons": {
     "16": "icons/icon.png",
     "32": "icons/icon.png",

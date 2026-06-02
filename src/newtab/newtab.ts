@@ -43,11 +43,17 @@ const urlFormGroup = document.getElementById("url-form-group") as HTMLDivElement
 const dialogCancelBtn = document.getElementById("dialog-cancel-btn") as HTMLButtonElement;
 
 // Customize folder elements
-const customizeFolderDialog = document.getElementById("customize-folder-dialog") as HTMLDialogElement;
+const customizeFolderDialog = document.getElementById(
+  "customize-folder-dialog",
+) as HTMLDialogElement;
 const customizeFolderForm = document.getElementById("customize-folder-form") as HTMLFormElement;
 const customizeFolderNameNode = document.getElementById("customize-folder-name") as HTMLElement;
-const customizeFolderCancelBtn = document.getElementById("customize-folder-cancel-btn") as HTMLButtonElement;
-const customizeFolderClearBtn = document.getElementById("customize-folder-clear-btn") as HTMLButtonElement;
+const customizeFolderCancelBtn = document.getElementById(
+  "customize-folder-cancel-btn",
+) as HTMLButtonElement;
+const customizeFolderClearBtn = document.getElementById(
+  "customize-folder-clear-btn",
+) as HTMLButtonElement;
 const emojiGrid = document.getElementById("emoji-grid") as HTMLDivElement;
 const colorDotGrid = document.getElementById("color-dot-grid") as HTMLDivElement;
 
@@ -185,7 +191,8 @@ function displayItems(items: chrome.bookmarks.BookmarkTreeNode[], isSearchResult
     return;
   }
 
-  if (quickStatsText) quickStatsText.textContent = `${items.length} item${items.length === 1 ? "" : "s"}`;
+  if (quickStatsText)
+    quickStatsText.textContent = `${items.length} item${items.length === 1 ? "" : "s"}`;
 
   const fragment = document.createDocumentFragment();
 
@@ -279,9 +286,9 @@ function displayItems(items: chrome.bookmarks.BookmarkTreeNode[], isSearchResult
       e.preventDefault();
       const rect = card.getBoundingClientRect();
       const relX = e.clientX - rect.left;
-      
+
       card.classList.remove("drop-target", "drag-over-top", "drag-over-bottom");
-      
+
       if (!item.url) {
         if (relX < rect.width * 0.2) card.classList.add("drag-over-top");
         else if (relX > rect.width * 0.8) card.classList.add("drag-over-bottom");
@@ -303,7 +310,7 @@ function displayItems(items: chrome.bookmarks.BookmarkTreeNode[], isSearchResult
 
       const isInto = card.classList.contains("drop-target");
       const isBefore = card.classList.contains("drag-over-top");
-      
+
       card.classList.remove("drop-target", "drag-over-top", "drag-over-bottom");
 
       try {
@@ -335,7 +342,7 @@ async function renderFolder(folderId: string) {
   currentFolderId = folderId;
   searchInput.value = "";
   searchFilters.style.display = "none";
-  
+
   try {
     const children = await chrome.bookmarks.getChildren(folderId);
     const sorted = [...children].sort((a, b) => (a.index ?? 0) - (b.index ?? 0));
@@ -360,8 +367,10 @@ function showContextMenu(e: MouseEvent, item: chrome.bookmarks.BookmarkTreeNode)
 
   // Prevent overflow
   const rect = customContextMenu.getBoundingClientRect();
-  if (rect.right > window.innerWidth) customContextMenu.style.left = `${window.innerWidth - rect.width - 10}px`;
-  if (rect.bottom > window.innerHeight) customContextMenu.style.top = `${window.innerHeight - rect.height - 10}px`;
+  if (rect.right > window.innerWidth)
+    customContextMenu.style.left = `${window.innerWidth - rect.width - 10}px`;
+  if (rect.bottom > window.innerHeight)
+    customContextMenu.style.top = `${window.innerHeight - rect.height - 10}px`;
 
   if (item.url) {
     ctxOpenNewTab.style.display = "block";
@@ -390,7 +399,7 @@ function hideContextMenus() {
  */
 async function performSearch() {
   const query = searchInput.value.trim();
-  
+
   if (newTabMode === "minimalist") {
     if (query) {
       newtabContainer.classList.add("mode-dashboard");
@@ -408,23 +417,25 @@ async function performSearch() {
   }
 
   searchFilters.style.display = "flex";
-  
+
   try {
     let results: chrome.bookmarks.BookmarkTreeNode[] = [];
     if (activeSearchFilter === "recent") {
       results = await chrome.bookmarks.getRecent(100);
       if (query) {
         const q = query.toLowerCase();
-        results = results.filter(i => i.title.toLowerCase().includes(q) || i.url?.toLowerCase().includes(q));
+        results = results.filter(
+          (i) => i.title.toLowerCase().includes(q) || i.url?.toLowerCase().includes(q),
+        );
       }
     } else {
       results = await chrome.bookmarks.search(query);
-      if (activeSearchFilter === "folders") results = results.filter(i => !i.url);
-      else if (activeSearchFilter === "bookmarks") results = results.filter(i => !!i.url);
+      if (activeSearchFilter === "folders") results = results.filter((i) => !i.url);
+      else if (activeSearchFilter === "bookmarks") results = results.filter((i) => !!i.url);
     }
 
     displayItems(results, true);
-    
+
     breadcrumbsContainer.innerHTML = `<span class="breadcrumb-item">Search Results</span>`;
   } catch (err) {
     console.error("Search failed:", err);
@@ -435,7 +446,10 @@ async function performSearch() {
  * Initialization
  */
 async function init() {
-  const res = await chrome.storage.local.get(["tabstasis_settings", "tabstasis_folder_customizations"]);
+  const res = await chrome.storage.local.get([
+    "tabstasis_settings",
+    "tabstasis_folder_customizations",
+  ]);
   const settings = res.tabstasis_settings || {};
   folderCustomizations = res.tabstasis_folder_customizations || {};
 
@@ -527,7 +541,7 @@ searchInput.addEventListener("keydown", (e) => {
 searchFilters.addEventListener("click", (e) => {
   const btn = (e.target as HTMLElement).closest(".filter-chip") as HTMLButtonElement;
   if (btn) {
-    searchFilters.querySelectorAll(".filter-chip").forEach(c => c.classList.remove("active"));
+    searchFilters.querySelectorAll(".filter-chip").forEach((c) => c.classList.remove("active"));
     btn.classList.add("active");
     activeSearchFilter = btn.dataset.filter as any;
     performSearch();
@@ -593,7 +607,10 @@ addItemForm.addEventListener("submit", async (e) => {
   if (!title) return;
 
   if (dialogMode === "edit" && selectedNodeId) {
-    await chrome.bookmarks.update(selectedNodeId, { title, url: addMode === "folder" ? undefined : url });
+    await chrome.bookmarks.update(selectedNodeId, {
+      title,
+      url: addMode === "folder" ? undefined : url,
+    });
   }
   addItemDialog.close();
   renderFolder(currentFolderId);
@@ -603,11 +620,11 @@ dialogCancelBtn.addEventListener("click", () => addItemDialog.close());
 
 // Customization dialog
 function updateCustomizeHighlights() {
-  emojiGrid.querySelectorAll(".emoji-btn").forEach(b => {
+  emojiGrid.querySelectorAll(".emoji-btn").forEach((b) => {
     if ((b as HTMLButtonElement).dataset.emoji === selectedEmoji) b.classList.add("active");
     else b.classList.remove("active");
   });
-  colorDotGrid.querySelectorAll(".color-dot-btn").forEach(b => {
+  colorDotGrid.querySelectorAll(".color-dot-btn").forEach((b) => {
     if ((b as HTMLButtonElement).dataset.color === selectedColor) b.classList.add("active");
     else b.classList.remove("active");
   });
@@ -651,7 +668,11 @@ customizeFolderClearBtn.addEventListener("click", async () => {
 
 // Background context menu
 document.addEventListener("contextmenu", (e) => {
-  if ((e.target as HTMLElement).closest(".grid-item") || (e.target as HTMLElement).closest(".custom-dialog")) return;
+  if (
+    (e.target as HTMLElement).closest(".grid-item") ||
+    (e.target as HTMLElement).closest(".custom-dialog")
+  )
+    return;
   e.preventDefault();
   // We keep the bg context menu but remove creation options
   // backgroundContextMenu.style.display = "block";
@@ -692,8 +713,8 @@ document.addEventListener("keydown", async (e) => {
     } else if (searchInput.value.trim()) {
       // Open first search result with URL
       e.preventDefault();
-      const firstWithUrl = Array.from(items).find(item => !item.classList.contains("folder"));
-      
+      const firstWithUrl = Array.from(items).find((item) => !item.classList.contains("folder"));
+
       if (firstWithUrl) {
         const id = firstWithUrl.dataset.id;
         if (id) {

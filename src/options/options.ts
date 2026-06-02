@@ -109,7 +109,6 @@ const memorySavedValue = document.getElementById("memory-saved-value") as HTMLSp
 const memorySavedProgress = document.getElementById("memory-saved-progress") as HTMLDivElement;
 const memorySavedPercentage = document.getElementById("memory-saved-percentage") as HTMLSpanElement;
 
-
 const btnHibernateNow = document.getElementById("btn-hibernate-now") as HTMLButtonElement;
 const btnWakeAll = document.getElementById("btn-wake-all") as HTMLButtonElement;
 
@@ -290,8 +289,7 @@ function toggleMinimalistSettings() {
 
 function toggleCustomFontSettings() {
   if (customFontSettings) {
-    customFontSettings.style.display =
-      themeFontFamilySelect.value === "Custom" ? "block" : "none";
+    customFontSettings.style.display = themeFontFamilySelect.value === "Custom" ? "block" : "none";
   }
 }
 
@@ -606,8 +604,6 @@ async function updateDashboardStats() {
         memorySavedPercentage.textContent = `${savedPct}% of total tabs suspended`;
       }
     }
-
-
   } catch (error) {
     console.error("Error updating dashboard stats:", error);
   }

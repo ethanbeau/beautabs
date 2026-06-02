@@ -221,13 +221,13 @@ body {
   max-width: 800px;
   width: 100%;
   margin: 0 auto;
-  }
+}
 
-  .tab-pane.active {
+.tab-pane.active {
   display: flex;
-  }
+}
 
-  @keyframes paneFadeIn {
+@keyframes paneFadeIn {
   from {
     opacity: 0;
     filter: blur(4px);
@@ -236,7 +236,7 @@ body {
     opacity: 1;
     filter: blur(0);
   }
-  }
+}
 
 .pane-header {
   margin-bottom: 8px;
@@ -756,8 +756,6 @@ input::-webkit-inner-spin-button {
   font-weight: 600;
   color: var(--text-secondary);
 }
-
-
 
 /* Cleanup Actions */
 .dashboard-actions-row {

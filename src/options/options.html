@@ -53,13 +53,19 @@
           </button>
           <button class="nav-tab" data-pane="sidebar" type="button">
             <svg viewBox="0 0 24 24" width="18" height="18">
-              <path fill="currentColor" d="M21 3H3c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h18c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm0 16H3V5h18v14zM5 7h14v2H5zm0 4h10v2H5z" />
+              <path
+                fill="currentColor"
+                d="M21 3H3c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h18c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm0 16H3V5h18v14zM5 7h14v2H5zm0 4h10v2H5z"
+              />
             </svg>
             <span>Sidebar</span>
           </button>
           <button class="nav-tab" data-pane="newtab" type="button">
             <svg viewBox="0 0 24 24" width="18" height="18">
-              <path fill="currentColor" d="M18 20H4V6h9V4H4c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2v-9h-2v9zm-7.79-3.17l-1.96-2.36L5.5 18h11l-3.54-4.71zM20 4V1.01L18 1v3h-3v2h3v3h2V6h3V4h-3z" />
+              <path
+                fill="currentColor"
+                d="M18 20H4V6h9V4H4c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2v-9h-2v9zm-7.79-3.17l-1.96-2.36L5.5 18h11l-3.54-4.71zM20 4V1.01L18 1v3h-3v2h3v3h2V6h3V4h-3z"
+              />
             </svg>
             <span>New Tab</span>
           </button>
@@ -157,8 +163,6 @@
                 </div>
               </div>
             </div>
-
-
 
             <!-- Quick Cleanup Actions -->
             <div class="setting-card">
@@ -361,7 +365,11 @@
 
               <div
                 class="setting-row-content"
-                style="padding-bottom: 12px; border-bottom: 1px solid var(--border-color); margin-top: 12px;"
+                style="
+                  padding-bottom: 12px;
+                  border-bottom: 1px solid var(--border-color);
+                  margin-top: 12px;
+                "
               >
                 <div class="setting-label">
                   <h4>New Tab Page Style</h4>
@@ -377,22 +385,45 @@
 
               <div
                 class="setting-row-content"
-                style="padding-bottom: 12px; border-bottom: 1px solid var(--border-color); margin-top: 12px;"
+                style="
+                  padding-bottom: 12px;
+                  border-bottom: 1px solid var(--border-color);
+                  margin-top: 12px;
+                "
               >
                 <div class="setting-label">
                   <h4>Custom Background Photo</h4>
                   <p>Upload a custom image to use as your dashboard background</p>
                 </div>
-                <div style="display: flex; flex-direction: column; gap: 8px; align-items: flex-end;">
-                  <button type="button" class="btn-secondary" id="bg-upload-btn" style="padding: 6px 12px;">
+                <div style="display: flex; flex-direction: column; gap: 8px; align-items: flex-end">
+                  <button
+                    type="button"
+                    class="btn-secondary"
+                    id="bg-upload-btn"
+                    style="padding: 6px 12px"
+                  >
                     Upload Image
                   </button>
                   <input type="file" id="bg-upload-input" accept="image/*" style="display: none" />
-                  <button type="button" class="btn-danger-text" id="bg-clear-btn" style="font-size: 0.75rem; display: none;">
+                  <button
+                    type="button"
+                    class="btn-danger-text"
+                    id="bg-clear-btn"
+                    style="font-size: 0.75rem; display: none"
+                  >
                     Clear Photo
                   </button>
-                  <div id="bg-preview-container" style="display: none; margin-top: 8px;">
-                    <img id="bg-preview-img" style="width: 100px; height: 60px; object-fit: cover; border-radius: 4px; border: 1px solid var(--border-color);" />
+                  <div id="bg-preview-container" style="display: none; margin-top: 8px">
+                    <img
+                      id="bg-preview-img"
+                      style="
+                        width: 100px;
+                        height: 60px;
+                        object-fit: cover;
+                        border-radius: 4px;
+                        border: 1px solid var(--border-color);
+                      "
+                    />
                   </div>
                 </div>
               </div>
@@ -496,14 +527,27 @@
                 </div>
               </div>
 
-              <div id="custom-font-settings" style="display: none; padding-top: 12px; border-top: 1px dashed var(--border-color); margin-top: 8px;">
-                <div class="setting-row-content" style="padding-bottom: 8px;">
+              <div
+                id="custom-font-settings"
+                style="
+                  display: none;
+                  padding-top: 12px;
+                  border-top: 1px dashed var(--border-color);
+                  margin-top: 8px;
+                "
+              >
+                <div class="setting-row-content" style="padding-bottom: 8px">
                   <div class="setting-label">
                     <h4>Custom Font Name</h4>
                     <p>Enter the exact font family name</p>
                   </div>
                   <div style="width: 200px">
-                    <input type="text" id="custom-font-family-input" placeholder="e.g. Playfair Display" style="width: 100%;" />
+                    <input
+                      type="text"
+                      id="custom-font-family-input"
+                      placeholder="e.g. Playfair Display"
+                      style="width: 100%"
+                    />
                   </div>
                 </div>
                 <div class="setting-row-content">
@@ -512,7 +556,12 @@
                     <p>Paste the &lt;link&gt; href or @import URL</p>
                   </div>
                   <div style="width: 200px">
-                    <input type="text" id="custom-font-url-input" placeholder="https://fonts.googleapis.com/css2?family=..." style="width: 100%;" />
+                    <input
+                      type="text"
+                      id="custom-font-url-input"
+                      placeholder="https://fonts.googleapis.com/css2?family=..."
+                      style="width: 100%"
+                    />
                   </div>
                 </div>
               </div>

@@ -6,13 +6,16 @@
   "scripts": {
     "build": "node build.js",
     "test": "vitest run",
-    "lint": "npx oxlint src",
-    "format": "oxfmt --write src"
+    "lint": "oxlint src",
+    "format": "oxfmt --write src",
+    "prepare": "husky"
   },
   "devDependencies": {
     "@types/chrome": "^0.0.268",
     "esbuild": "^0.21.4",
+    "husky": "^9.1.7",
     "oxfmt": "^0.52.0",
+    "oxlint": "^1.68.0",
     "typescript": "^5.4.5",
     "vitest": "^1.6.0"
   }

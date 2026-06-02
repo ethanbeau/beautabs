@@ -244,7 +244,9 @@ body.bottom-gradient::after {
   justify-content: center;
   text-align: center;
   padding-bottom: 10vh;
-  transition: opacity 0.6s cubic-bezier(0.16, 1, 0.3, 1), transform 0.6s cubic-bezier(0.16, 1, 0.3, 1);
+  transition:
+    opacity 0.6s cubic-bezier(0.16, 1, 0.3, 1),
+    transform 0.6s cubic-bezier(0.16, 1, 0.3, 1);
   opacity: 0;
   transform: scale(0.95);
   pointer-events: none;
@@ -325,7 +327,9 @@ body.bottom-gradient::after {
 
 #search-input:focus {
   border-color: var(--accent-color);
-  box-shadow: var(--shadow-lg), 0 0 0 4px var(--accent-glow);
+  box-shadow:
+    var(--shadow-lg),
+    0 0 0 4px var(--accent-glow);
   transform: translateY(-2px);
 }
 
@@ -389,7 +393,9 @@ body.bottom-gradient::after {
 .dashboard-main {
   flex: 1;
   padding: 20px 0 60px;
-  transition: opacity 0.5s cubic-bezier(0.16, 1, 0.3, 1), transform 0.5s cubic-bezier(0.16, 1, 0.3, 1);
+  transition:
+    opacity 0.5s cubic-bezier(0.16, 1, 0.3, 1),
+    transform 0.5s cubic-bezier(0.16, 1, 0.3, 1);
   overflow-y: auto;
   scrollbar-width: thin;
   opacity: 0;
@@ -547,7 +553,9 @@ body.bottom-gradient::after {
   color: var(--text-secondary);
   font-size: 0.85rem;
   border-top: 1px solid var(--border-color);
-  transition: opacity 0.5s cubic-bezier(0.16, 1, 0.3, 1), transform 0.5s cubic-bezier(0.16, 1, 0.3, 1);
+  transition:
+    opacity 0.5s cubic-bezier(0.16, 1, 0.3, 1),
+    transform 0.5s cubic-bezier(0.16, 1, 0.3, 1);
   opacity: 0;
   transform: translateY(20px);
   pointer-events: none;
