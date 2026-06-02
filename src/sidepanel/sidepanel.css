@@ -251,18 +251,18 @@ body {
   color: var(--text-primary);
   cursor: pointer;
   transition: var(--transition-smooth);
-  animation: slideIn 0.2s ease;
+  animation: slideIn 0.1s ease-out;
   user-select: none;
 }
 
 @keyframes slideIn {
   from {
     opacity: 0;
-    transform: translateY(4px);
+    filter: blur(2px);
   }
   to {
     opacity: 1;
-    transform: translateY(0);
+    filter: blur(0);
   }
 }
 
@@ -433,7 +433,7 @@ dialog.custom-dialog {
   right: 12px;
   outline: none;
   margin: 0;
-  animation: slideDown 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+  animation: slideDown 0.12s ease-out;
 }
 
 dialog.custom-dialog::backdrop {
@@ -443,11 +443,11 @@ dialog.custom-dialog::backdrop {
 @keyframes slideDown {
   from {
     opacity: 0;
-    transform: translateY(-8px);
+    filter: blur(4px);
   }
   to {
     opacity: 1;
-    transform: translateY(0);
+    filter: blur(0);
   }
 }
 
@@ -789,3 +789,4 @@ body:not(.sidebar-dragging) .list-item:hover .item-delete-btn {
     0 0 0 2px var(--accent-glow) !important;
   transform: translateY(-1px);
 }
+

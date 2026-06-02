@@ -589,17 +589,17 @@ body {
   transform: translate(-50%, -50%);
   outline: none;
   margin: 0;
-  animation: modalIn 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+  animation: modalIn 0.15s ease-out;
 }
 
 @keyframes modalIn {
   from {
     opacity: 0;
-    transform: translate(-50%, -45%) scale(0.95);
+    filter: blur(4px);
   }
   to {
     opacity: 1;
-    transform: translate(-50%, -50%) scale(1);
+    filter: blur(0);
   }
 }
 
@@ -759,17 +759,17 @@ body {
   padding: 8px 0;
   min-width: 200px;
   backdrop-filter: blur(10px);
-  animation: contextIn 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+  animation: contextIn 0.1s ease-out;
 }
 
 @keyframes contextIn {
   from {
     opacity: 0;
-    transform: scale(0.9);
+    filter: blur(2px);
   }
   to {
     opacity: 1;
-    transform: scale(1);
+    filter: blur(0);
   }
 }
 

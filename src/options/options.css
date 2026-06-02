@@ -212,26 +212,26 @@ body {
   display: none;
   flex-direction: column;
   gap: 20px;
-  animation: paneFadeIn 0.25s ease-out;
+  animation: paneFadeIn 0.15s ease-out;
   max-width: 800px;
   width: 100%;
   margin: 0 auto;
-}
+  }
 
-.tab-pane.active {
+  .tab-pane.active {
   display: flex;
-}
+  }
 
-@keyframes paneFadeIn {
+  @keyframes paneFadeIn {
   from {
     opacity: 0;
-    transform: translateY(8px);
+    filter: blur(4px);
   }
   to {
     opacity: 1;
-    transform: translateY(0);
+    filter: blur(0);
   }
-}
+  }
 
 .pane-header {
   margin-bottom: 8px;
