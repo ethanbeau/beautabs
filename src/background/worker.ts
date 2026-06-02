@@ -76,6 +76,7 @@ async function isTabExempt(tab: chrome.tabs.Tab, lastFocusedWindowId?: number): 
   if (tab.active) {
     if (cachedSettings.exemptActiveOnlyFocused) {
       try {
+        // Optimization: Use provided window ID if available to avoid redundant API call
         const focusedId = lastFocusedWindowId ?? (await chrome.windows.getLastFocused()).id;
         return tab.windowId === focusedId;
       } catch {
@@ -126,22 +127,38 @@ async function updateTabAlarm(tab: chrome.tabs.Tab, lastFocusedWindowId?: number
 
 /**
  * Batch update alarms for all tabs, minimizing window API calls.
+ * This is now debounced and processes tabs in parallel to prevent IPC flooding.
+ * If force is true, the update runs immediately.
  */
+let updateAlarmsTimer: any = null;
 async function updateAllTabAlarms(force = false) {
-  try {
-    const tabs = await chrome.tabs.query({});
-    let lastFocusedId: number | undefined;
+  if (updateAlarmsTimer) {
+    clearTimeout(updateAlarmsTimer);
+    updateAlarmsTimer = null;
+  }
+
+  const performUpdate = async () => {
     try {
-      const lastFocused = await chrome.windows.getLastFocused();
-      lastFocusedId = lastFocused.id;
-    } catch {
-      // No focused window exists yet (e.g. on browser startup)
+      const tabs = await chrome.tabs.query({});
+      let lastFocusedId: number | undefined;
+      try {
+        const lastFocused = await chrome.windows.getLastFocused();
+        lastFocusedId = lastFocused.id;
+      } catch {
+        // No focused window exists yet (e.g. on browser startup)
+      }
+
+      // Batch update all tabs in parallel to avoid sequential IPC bottlenecks
+      await Promise.all(tabs.map((tab) => updateTabAlarm(tab, lastFocusedId, force)));
+    } catch (error) {
+      console.error("Error updating all tab alarms:", error);
     }
-    for (const tab of tabs) {
-      await updateTabAlarm(tab, lastFocusedId, force);
-    }
-  } catch (error) {
-    console.error("Error updating all tab alarms:", error);
+  };
+
+  if (force) {
+    await performUpdate();
+  } else {
+    updateAlarmsTimer = setTimeout(performUpdate, 150); // 150ms debounce
   }
 }
 
@@ -422,7 +439,11 @@ async function handleNewTabRedirect(tabId: number, url?: string, pendingUrl?: st
   if (!cachedSettings.newTabEnabled) return;
 
   const targetUrl = url || pendingUrl;
-  if (targetUrl === "chrome://newtab/" || targetUrl === "about:newtab" || targetUrl === "chrome://startpageshared/") {
+  if (
+    targetUrl === "chrome://newtab/" ||
+    targetUrl === "about:newtab" ||
+    targetUrl === "chrome://startpageshared/"
+  ) {
     try {
       await chrome.tabs.update(tabId, { url: chrome.runtime.getURL("newtab/newtab.html") });
       console.log(`Tab Stasis: Redirected tab ${tabId} to custom dashboard`);
