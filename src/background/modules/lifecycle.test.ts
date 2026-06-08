@@ -14,6 +14,7 @@ type MockChrome = typeof chrome & {
   tabs: typeof chrome.tabs & {
     query: MockFn;
     create: MockFn;
+    discard: MockFn;
     update: MockFn;
   };
   windows: typeof chrome.windows & {
@@ -28,6 +29,9 @@ let mockChrome: MockChrome;
 let localStore: Record<string, unknown>;
 let sessionStore: Record<string, unknown>;
 let nextTabId = 1000;
+let browserTabsByWindow: Map<number, chrome.tabs.Tab[]>;
+let deferCreateCallbacks = false;
+let ignoreActiveOnCreate = false;
 
 function makeTab(overrides: Partial<chrome.tabs.Tab> = {}): chrome.tabs.Tab {
   return {
@@ -46,11 +50,101 @@ function makeTab(overrides: Partial<chrome.tabs.Tab> = {}): chrome.tabs.Tab {
   } as chrome.tabs.Tab;
 }
 
+function cloneTab(tab: chrome.tabs.Tab): chrome.tabs.Tab {
+  return makeTab({ ...tab });
+}
+
+function getWindowTabs(windowId: number): chrome.tabs.Tab[] {
+  const tabs = browserTabsByWindow.get(windowId);
+  if (!tabs) {
+    const nextTabs: chrome.tabs.Tab[] = [];
+    browserTabsByWindow.set(windowId, nextTabs);
+    return nextTabs;
+  }
+
+  return tabs;
+}
+
+function reindexWindowTabs(windowId: number) {
+  const tabs = getWindowTabs(windowId);
+  tabs.forEach((tab, index) => {
+    tab.index = index;
+  });
+}
+
+function setActiveBrowserTab(windowId: number, activeTabId: number | undefined) {
+  for (const tab of getWindowTabs(windowId)) {
+    tab.active = tab.id === activeTabId;
+  }
+}
+
+function getActiveBrowserTab(windowId: number) {
+  return getWindowTabs(windowId).find((tab) => tab.active);
+}
+
+function replaceBrowserTab(
+  windowId: number,
+  oldTabId: number,
+  replacement: Partial<chrome.tabs.Tab>,
+) {
+  const tabs = getWindowTabs(windowId);
+  const existingIndex = tabs.findIndex((tab) => tab.id === oldTabId);
+  if (existingIndex === -1) return;
+
+  const existingTab = tabs[existingIndex];
+  const replacementTab = makeTab({
+    ...existingTab,
+    ...replacement,
+    index: existingTab.index,
+    windowId,
+  });
+  tabs.splice(existingIndex, 1, replacementTab);
+  reindexWindowTabs(windowId);
+}
+
+function queryBrowserTabs(queryInfo: chrome.tabs.QueryInfo = {}) {
+  let tabs = Array.from(browserTabsByWindow.values()).flat();
+
+  if (queryInfo.windowId !== undefined) {
+    tabs = tabs.filter((tab) => tab.windowId === queryInfo.windowId);
+  }
+
+  if (queryInfo.active !== undefined) {
+    tabs = tabs.filter((tab) => tab.active === queryInfo.active);
+  }
+
+  if (queryInfo.pinned !== undefined) {
+    tabs = tabs.filter((tab) => tab.pinned === queryInfo.pinned);
+  }
+
+  if (queryInfo.discarded !== undefined) {
+    tabs = tabs.filter((tab) => tab.discarded === queryInfo.discarded);
+  }
+
+  return tabs.map(cloneTab);
+}
+
 function setWindowState(windowId: number, states: Record<number, TabState>) {
   windowTabsMap.set(windowId, new Set(Object.keys(states).map((id) => Number(id))));
+  const browserTabs: chrome.tabs.Tab[] = [];
+  let index = 0;
+
   for (const [tabId, state] of Object.entries(states)) {
     tabStateCache.set(Number(tabId), state);
+    browserTabs.push(
+      makeTab({
+        id: Number(tabId),
+        index,
+        windowId,
+        pinned: state.pinned,
+        discarded: state.discarded,
+        active: state.active,
+      }),
+    );
+    index += 1;
   }
+
+  browserTabsByWindow.set(windowId, browserTabs);
 }
 
 function createChromeMock(): MockChrome {
@@ -63,11 +157,7 @@ function createChromeMock(): MockChrome {
         get: vi.fn((keys: string | string[] | Record<string, unknown>) => {
           const result: Record<string, unknown> = {};
           const keyArray =
-            typeof keys === "string"
-              ? [keys]
-              : Array.isArray(keys)
-                ? keys
-                : Object.keys(keys);
+            typeof keys === "string" ? [keys] : Array.isArray(keys) ? keys : Object.keys(keys);
 
           for (const key of keyArray) {
             result[key] =
@@ -96,11 +186,7 @@ function createChromeMock(): MockChrome {
         get: vi.fn((keys: string | string[] | Record<string, unknown>) => {
           const result: Record<string, unknown> = {};
           const keyArray =
-            typeof keys === "string"
-              ? [keys]
-              : Array.isArray(keys)
-                ? keys
-                : Object.keys(keys);
+            typeof keys === "string" ? [keys] : Array.isArray(keys) ? keys : Object.keys(keys);
 
           for (const key of keyArray) {
             result[key] =
@@ -123,40 +209,88 @@ function createChromeMock(): MockChrome {
       clear: vi.fn(() => Promise.resolve(true)),
     },
     tabs: {
-      query: vi.fn(),
+      query: vi.fn((queryInfo?: chrome.tabs.QueryInfo) =>
+        Promise.resolve(queryBrowserTabs(queryInfo)),
+      ),
       create: vi.fn(
         (
           createProperties: chrome.tabs.CreateProperties,
           callback?: (tab: chrome.tabs.Tab) => void,
         ) => {
+          const windowId = createProperties.windowId ?? 1;
+          const windowTabs = getWindowTabs(windowId);
+          const createdTabId = nextTabId++;
+          const requestedIndex = createProperties.index ?? windowTabs.length;
+          const nextIndex = Math.max(0, Math.min(requestedIndex, windowTabs.length));
+          const shouldActivate = (createProperties.active ?? true) && !ignoreActiveOnCreate;
+
           const createdTab = makeTab({
-            id: nextTabId++,
-            index: createProperties.index ?? 0,
+            id: createdTabId,
+            index: nextIndex,
             pinned: createProperties.pinned ?? false,
-            active: createProperties.active ?? true,
+            active: shouldActivate,
             discarded: false,
-            windowId: createProperties.windowId ?? 1,
+            windowId,
             url: createProperties.url ?? "chrome://newtab/",
           });
 
-          callback?.(createdTab);
-          return Promise.resolve(createdTab);
+          if (shouldActivate) {
+            setActiveBrowserTab(windowId, undefined);
+          }
+
+          windowTabs.splice(nextIndex, 0, createdTab);
+          reindexWindowTabs(windowId);
+
+          const callbackTab = cloneTab(createdTab);
+          if (callback) {
+            if (deferCreateCallbacks) {
+              setTimeout(() => callback(callbackTab), 0);
+            } else {
+              callback(callbackTab);
+            }
+          }
+
+          return Promise.resolve(cloneTab(createdTab));
         },
       ),
+      discard: vi.fn((tabId?: number) => {
+        if (tabId === undefined) return Promise.resolve(undefined);
+
+        const tabs = Array.from(browserTabsByWindow.values()).flat();
+        const existingTab = tabs.find((tab) => tab.id === tabId);
+        if (!existingTab || existingTab.active || existingTab.discarded) {
+          return Promise.resolve(undefined);
+        }
+
+        existingTab.discarded = true;
+        return Promise.resolve(cloneTab(existingTab));
+      }),
       update: vi.fn(
         (
           tabId: number,
           updateProperties: chrome.tabs.UpdateProperties,
           callback?: (tab?: chrome.tabs.Tab) => void,
         ) => {
-          const updatedTab = makeTab({
-            id: tabId,
-            index: 0,
-            pinned: false,
-            active: updateProperties.active ?? false,
-            discarded: false,
-            windowId: 1,
-          });
+          const tabs = Array.from(browserTabsByWindow.values()).flat();
+          const existingTab = tabs.find((tab) => tab.id === tabId);
+          if (!existingTab) {
+            callback?.();
+            return Promise.resolve(undefined);
+          }
+
+          if (updateProperties.active) {
+            setActiveBrowserTab(existingTab.windowId, tabId);
+          }
+
+          if (updateProperties.pinned !== undefined) {
+            existingTab.pinned = updateProperties.pinned;
+          }
+
+          if (updateProperties.url !== undefined) {
+            existingTab.url = updateProperties.url;
+          }
+
+          const updatedTab = cloneTab(existingTab);
 
           callback?.(updatedTab);
           return Promise.resolve(updatedTab);
@@ -175,6 +309,9 @@ describe("Lifecycle tab removal", () => {
     localStore = {};
     sessionStore = {};
     nextTabId = 1000;
+    browserTabsByWindow = new Map();
+    deferCreateCallbacks = false;
+    ignoreActiveOnCreate = false;
     mockChrome = createChromeMock();
     vi.stubGlobal("chrome", mockChrome);
 
@@ -223,14 +360,16 @@ describe("Lifecycle tab removal", () => {
     });
     await saveActivePinnedTab(21, "https://mail.example", 0);
 
-    mockChrome.tabs.query.mockResolvedValue([
-      makeTab({ id: 22, pinned: true, discarded: false, active: true, windowId: 1 }),
-    ]);
+    setActiveBrowserTab(1, 22);
 
     await handleTabRemoved(21, { windowId: 1, isWindowClosing: false });
 
     expect(mockChrome.tabs.create).toHaveBeenNthCalledWith(
       1,
+      { windowId: 1, active: true },
+    );
+    expect(mockChrome.tabs.create).toHaveBeenNthCalledWith(
+      2,
       {
         url: "https://mail.example",
         pinned: true,
@@ -240,9 +379,9 @@ describe("Lifecycle tab removal", () => {
       },
       expect.any(Function),
     );
-    expect(mockChrome.tabs.create).toHaveBeenNthCalledWith(2, { windowId: 1, active: true });
     expect(mockChrome.tabs.update).not.toHaveBeenCalled();
     expect(mockChrome.windows.remove).not.toHaveBeenCalled();
+    expect(getActiveBrowserTab(1)?.pinned).toBe(false);
   });
 
   it("still opens a replacement tab if activation fires before the pinned tab removal", async () => {
@@ -252,9 +391,7 @@ describe("Lifecycle tab removal", () => {
     });
     await saveActivePinnedTab(25, "https://calendar.example", 0);
 
-    mockChrome.tabs.query.mockResolvedValue([
-      makeTab({ id: 26, pinned: true, discarded: false, active: true, windowId: 1 }),
-    ]);
+    setActiveBrowserTab(1, 26);
 
     handleTabActivated({ tabId: 26, windowId: 1 } as chrome.tabs.TabActiveInfo);
     await vi.runOnlyPendingTimersAsync();
@@ -262,6 +399,10 @@ describe("Lifecycle tab removal", () => {
 
     expect(mockChrome.tabs.create).toHaveBeenNthCalledWith(
       1,
+      { windowId: 1, active: true },
+    );
+    expect(mockChrome.tabs.create).toHaveBeenNthCalledWith(
+      2,
       {
         url: "https://calendar.example",
         pinned: true,
@@ -271,7 +412,157 @@ describe("Lifecycle tab removal", () => {
       },
       expect.any(Function),
     );
-    expect(mockChrome.tabs.create).toHaveBeenNthCalledWith(2, { windowId: 1, active: true });
+    expect(getActiveBrowserTab(1)?.pinned).toBe(false);
+  });
+
+  it("opens a replacement tab even when the closed pinned tab is not tracked for recreation", async () => {
+    setWindowState(1, {
+      27: { pinned: true, discarded: false, active: true, windowId: 1 },
+      28: { pinned: true, discarded: true, active: false, windowId: 1 },
+    });
+
+    setActiveBrowserTab(1, 28);
+
+    handleTabActivated({ tabId: 28, windowId: 1 } as chrome.tabs.TabActiveInfo);
+    await vi.runOnlyPendingTimersAsync();
+    await handleTabRemoved(27, { windowId: 1, isWindowClosing: false });
+
+    expect(mockChrome.tabs.create).toHaveBeenCalledTimes(1);
+    expect(mockChrome.tabs.create).toHaveBeenCalledWith({ windowId: 1, active: true });
+    expect(mockChrome.tabs.update).not.toHaveBeenCalled();
+    expect(mockChrome.windows.remove).not.toHaveBeenCalled();
+    expect(getActiveBrowserTab(1)?.pinned).toBe(false);
+  });
+
+  it("opens a replacement tab when a persisted pinned tab is closed after worker state is lost", async () => {
+    await saveActivePinnedTab(29, "https://docs.example", 0);
+
+    browserTabsByWindow.set(1, [
+      makeTab({ id: 30, pinned: true, discarded: false, active: true, windowId: 1 }),
+    ]);
+
+    await handleTabRemoved(29, { windowId: 1, isWindowClosing: false });
+
+    expect(mockChrome.tabs.create).toHaveBeenNthCalledWith(
+      1,
+      { windowId: 1, active: true },
+    );
+    expect(mockChrome.tabs.create).toHaveBeenNthCalledWith(
+      2,
+      {
+        url: "https://docs.example",
+        pinned: true,
+        active: false,
+        windowId: 1,
+        index: 0,
+      },
+      expect.any(Function),
+    );
+    expect(mockChrome.tabs.update).not.toHaveBeenCalled();
+    expect(getActiveBrowserTab(1)?.pinned).toBe(false);
+  });
+
+  it("still opens a regular replacement tab when the tab query transiently reports a non-pinned remaining tab", async () => {
+    setWindowState(1, {
+      32: { pinned: true, discarded: false, active: true, windowId: 1 },
+      33: { pinned: true, discarded: true, active: false, windowId: 1 },
+    });
+    await saveActivePinnedTab(32, "https://chat.example", 0);
+
+    mockChrome.tabs.query.mockImplementationOnce(() =>
+      Promise.resolve([
+        makeTab({ id: 33, pinned: true, discarded: false, active: true, windowId: 1 }),
+        makeTab({ id: 999, pinned: false, discarded: false, active: false, windowId: 1 }),
+      ]),
+    );
+
+    await handleTabRemoved(32, { windowId: 1, isWindowClosing: false });
+
+    expect(mockChrome.tabs.create).toHaveBeenNthCalledWith(
+      1,
+      { windowId: 1, active: true },
+    );
+    expect(mockChrome.tabs.create).toHaveBeenNthCalledWith(
+      2,
+      {
+        url: "https://chat.example",
+        pinned: true,
+        active: false,
+        windowId: 1,
+        index: 0,
+      },
+      expect.any(Function),
+    );
+  });
+
+  it("re-activates the created regular tab if browser focus stays on a pinned neighbor", async () => {
+    setWindowState(1, {
+      34: { pinned: true, discarded: false, active: true, windowId: 1 },
+      35: { pinned: true, discarded: true, active: false, windowId: 1 },
+    });
+    await saveActivePinnedTab(34, "https://tasks.example", 0);
+
+    setActiveBrowserTab(1, 35);
+    ignoreActiveOnCreate = true;
+    deferCreateCallbacks = true;
+
+    await handleTabRemoved(34, { windowId: 1, isWindowClosing: false });
+    await vi.runOnlyPendingTimersAsync();
+
+    expect(mockChrome.tabs.create).toHaveBeenNthCalledWith(1, { windowId: 1, active: true });
+    expect(mockChrome.tabs.update).toHaveBeenCalledWith(expect.any(Number), { active: true });
+  });
+
+  it("re-hibernates a waking pinned neighbor even if Chrome replaces its tab id", async () => {
+    setWindowState(1, {
+      38: { pinned: true, discarded: false, active: true, windowId: 1 },
+      39: { pinned: true, discarded: true, active: false, windowId: 1 },
+    });
+    await saveActivePinnedTab(38, "https://mail.example", 0);
+    await saveActivePinnedTab(39, "https://chat.example", 1);
+
+    const defaultCreate = mockChrome.tabs.create.getMockImplementation();
+    mockChrome.tabs.create.mockImplementationOnce((createProperties, callback) => {
+      replaceBrowserTab(1, 39, {
+        id: 40,
+        pinned: true,
+        active: false,
+        discarded: false,
+        url: "https://chat.example",
+      });
+
+      return defaultCreate?.(createProperties, callback);
+    });
+
+    await handleTabRemoved(38, { windowId: 1, isWindowClosing: false });
+
+    expect(mockChrome.tabs.discard).toHaveBeenCalledWith(40);
+    expect(getWindowTabs(1).find((tab) => tab.id === 40)?.discarded).toBe(true);
+  });
+
+  it("creates the replacement tab before alarm clearing resolves when only dormant pinned tabs remain", async () => {
+    setWindowState(1, {
+      36: { pinned: true, discarded: false, active: true, windowId: 1 },
+      37: { pinned: true, discarded: true, active: false, windowId: 1 },
+    });
+    await saveActivePinnedTab(36, "https://mail.example", 0);
+
+    let resolveAlarmClear: ((value: boolean) => void) | undefined;
+    mockChrome.alarms.clear.mockImplementationOnce(
+      () =>
+        new Promise<boolean>((resolve) => {
+          resolveAlarmClear = resolve;
+        }),
+    );
+
+    const removalPromise = handleTabRemoved(36, { windowId: 1, isWindowClosing: false });
+    await Promise.resolve();
+    await Promise.resolve();
+
+    expect(mockChrome.tabs.create).toHaveBeenNthCalledWith(1, { windowId: 1, active: true });
+
+    resolveAlarmClear?.(true);
+    await removalPromise;
   });
 
   it("closes the window when the replacement tab is closed before the pinned tab finishes discarding", async () => {
@@ -281,9 +572,7 @@ describe("Lifecycle tab removal", () => {
     });
     pendingRecreationDiscards.set(31, "https://mail.example");
 
-    mockChrome.tabs.query.mockResolvedValue([
-      makeTab({ id: 31, pinned: true, discarded: false, active: false, windowId: 1 }),
-    ]);
+    setActiveBrowserTab(1, undefined);
 
     await handleTabRemoved(30, { windowId: 1, isWindowClosing: false });
 

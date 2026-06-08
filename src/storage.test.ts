@@ -4,6 +4,7 @@ import {
   saveSettings,
   getActivePinnedTabs,
   saveActivePinnedTab,
+  replaceActivePinnedTabs,
   removeActivePinnedTab,
   DEFAULT_SETTINGS,
   getFolderCustomizations,
@@ -149,6 +150,19 @@ describe("Storage Module", () => {
     mockStorageStore["beautabs_active_pinned_tabs"] = { "99": "https://old.com" };
     const active = await getActivePinnedTabs();
     expect(active["99"]).toEqual<PinnedTabEntry>({ url: "https://old.com", index: 0 });
+  });
+
+  it("should replace active pinned tabs mapping and refresh the cache", async () => {
+    await saveActivePinnedTab(123, "https://gmail.com", 0);
+
+    await replaceActivePinnedTabs({
+      "456": { url: "https://calendar.google.com", index: 2 },
+    });
+
+    const active = await getActivePinnedTabs();
+    expect(active).toEqual({
+      "456": { url: "https://calendar.google.com", index: 2 },
+    });
   });
 
   it("should save, retrieve, and remove folder customizations", async () => {

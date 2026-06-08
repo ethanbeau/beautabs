@@ -1,6 +1,7 @@
 import {
   getSettings,
   getActivePinnedTabs,
+  replaceActivePinnedTabs,
   DEFAULT_SETTINGS,
   type Settings,
   type PinnedTabEntry,
@@ -32,20 +33,23 @@ import {
 
 let cachedSettings: Settings = DEFAULT_SETTINGS;
 
+function logWorkerTrace(event: string, details: Record<string, unknown>) {
+  console.debug(`beautabs:worker:${event}`, details);
+}
+
 /**
  * Scan all browser tabs to sync active pinned tabs and schedule alarms for inactive ones.
  */
 async function initializeAllTabs() {
   if (isInitialized) return;
   setInitialized(true);
+  setBrowserStartup(true);
 
   try {
     // 1. Load configuration and restore session state
     cachedSettings = await getSettings();
     await initializeLifecycle(cachedSettings);
     await restoreState();
-
-    setBrowserStartup(false);
 
     // 2. Query all existing tabs
     const tabs = await chrome.tabs.query({});
@@ -155,10 +159,12 @@ async function initializeAllTabs() {
     await Promise.all(restorePromises);
 
     // Save synchronized mappings back to storage
-    await chrome.storage.local.set({ beautabs_active_pinned_tabs: newMappings });
+    await replaceActivePinnedTabs(newMappings);
     debouncedPersistState();
   } catch (error) {
     console.error("Error during initialization:", error);
+  } finally {
+    setBrowserStartup(false);
   }
 }
 
@@ -192,6 +198,7 @@ chrome.windows.onFocusChanged.addListener((windowId) => {
 });
 
 chrome.tabs.onActivated.addListener((activeInfo) => {
+  logWorkerTrace("onActivated", activeInfo);
   handleTabActivated(activeInfo);
 
   // Always scope to the active window — isTabExempt handles exemptActiveOnlyFocused per-tab
@@ -237,9 +244,36 @@ chrome.commands.onCommand.addListener((command) => {
   }
 });
 
-chrome.tabs.onCreated.addListener(handleTabCreated);
-chrome.tabs.onUpdated.addListener(handleTabUpdated);
-chrome.tabs.onRemoved.addListener(handleTabRemoved);
+chrome.tabs.onCreated.addListener((tab) => {
+  logWorkerTrace("onCreated", {
+    id: tab.id,
+    windowId: tab.windowId,
+    index: tab.index,
+    pinned: tab.pinned,
+    active: tab.active,
+    discarded: tab.discarded,
+    url: tab.url,
+    pendingUrl: tab.pendingUrl,
+  });
+  handleTabCreated(tab);
+});
+chrome.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {
+  logWorkerTrace("onUpdated", {
+    tabId,
+    windowId: tab.windowId,
+    changeInfo,
+    pinned: tab.pinned,
+    active: tab.active,
+    discarded: tab.discarded,
+    url: tab.url,
+    pendingUrl: tab.pendingUrl,
+  });
+  handleTabUpdated(tabId, changeInfo, tab);
+});
+chrome.tabs.onRemoved.addListener((tabId, removeInfo) => {
+  logWorkerTrace("onRemoved", { tabId, ...removeInfo });
+  handleTabRemoved(tabId, removeInfo);
+});
 chrome.alarms.onAlarm.addListener(handleAlarm);
 
 chrome.tabs.onAttached.addListener((tabId, attachInfo) => {
@@ -265,6 +299,7 @@ chrome.tabs.onMoved.addListener((tabId, moveInfo) =>
 );
 
 chrome.tabs.onReplaced.addListener(async (addedTabId, removedTabId) => {
+  logWorkerTrace("onReplaced", { addedTabId, removedTabId });
   for (const tabs of windowTabsMap.values()) {
     if (tabs.has(removedTabId)) {
       tabs.delete(removedTabId);

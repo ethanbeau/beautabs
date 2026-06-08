@@ -186,6 +186,22 @@ export async function saveActivePinnedTab(
 }
 
 /**
+ * Replace the full active pinned tabs mapping.
+ */
+export async function replaceActivePinnedTabs(
+  mappings: Record<string, PinnedTabEntry>,
+): Promise<void> {
+  await storageQueue.enqueue(async () => {
+    const store = getLocalStorage();
+    if (!store) return;
+
+    const nextMappings = { ...mappings };
+    await store.set({ [STORAGE_KEYS.ACTIVE_PINNED_TABS]: nextMappings });
+    cachedPinnedTabs = nextMappings;
+  });
+}
+
+/**
  * Remove an active pinned tab from mapping.
  */
 export async function removeActivePinnedTab(tabId: number): Promise<void> {

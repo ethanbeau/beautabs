@@ -4,6 +4,8 @@ import {
   removeActivePinnedTab,
   type Settings,
 } from "../../storage";
+import { normalizeUrl } from "../../utils";
+import { isBrowserStartup } from "./state";
 
 /**
  * Handle move event for pinned tabs.
@@ -29,17 +31,28 @@ export async function handlePinnedTabReplace(
   removedTabId: number,
   settings: Settings,
 ) {
-  if (settings.persistPinnedTabs) {
-    try {
-      const activePinned = await getActivePinnedTabs();
-      const baselineEntry = activePinned[removedTabId.toString()];
-      if (baselineEntry) {
-        await removeActivePinnedTab(removedTabId);
-        await saveActivePinnedTab(addedTabId, baselineEntry.url, baselineEntry.index);
-        console.log(`beautabs: Migrated pinned tab baseline from ${removedTabId} to ${addedTabId}`);
-      }
-    } catch (err) {
-      console.error("Error migrating pinned tab on replace:", err);
+  if (!settings.persistPinnedTabs || isBrowserStartup) return;
+
+  try {
+    const activePinned = await getActivePinnedTabs();
+    const baselineEntry = activePinned[removedTabId.toString()];
+    if (!baselineEntry) return;
+
+    const addedTab = await chrome.tabs.get(addedTabId);
+    const addedUrl = addedTab.url || addedTab.pendingUrl;
+    const isPinnedWebTab =
+      addedTab.pinned &&
+      !!addedUrl &&
+      (addedUrl.startsWith("http://") || addedUrl.startsWith("https://"));
+
+    if (!isPinnedWebTab || normalizeUrl(addedUrl) !== normalizeUrl(baselineEntry.url)) {
+      return;
     }
+
+    await removeActivePinnedTab(removedTabId);
+    await saveActivePinnedTab(addedTabId, baselineEntry.url, addedTab.index);
+    console.log(`beautabs: Migrated pinned tab baseline from ${removedTabId} to ${addedTabId}`);
+  } catch (err) {
+    console.error("Error migrating pinned tab on replace:", err);
   }
 }
