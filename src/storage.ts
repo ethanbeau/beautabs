@@ -261,6 +261,7 @@ export async function removeFolderCustomization(folderId: string): Promise<void>
 export interface TabState {
   pinned: boolean;
   discarded: boolean;
+  active: boolean;
   windowId: number;
 }
 

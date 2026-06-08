@@ -24,6 +24,7 @@ import {
   initializeLifecycle,
   updateSettings,
   handleTabCreated,
+  handleTabActivated,
   handleTabUpdated,
   handleTabRemoved,
   handleAlarm,
@@ -68,6 +69,7 @@ async function initializeAllTabs() {
       tabStateCache.set(tab.id, {
         pinned: tab.pinned,
         discarded: tab.discarded,
+        active: tab.active,
         windowId: tab.windowId,
       });
     }
@@ -190,6 +192,8 @@ chrome.windows.onFocusChanged.addListener((windowId) => {
 });
 
 chrome.tabs.onActivated.addListener((activeInfo) => {
+  handleTabActivated(activeInfo);
+
   // Always scope to the active window — isTabExempt handles exemptActiveOnlyFocused per-tab
   const windowTabs = windowTabsMap.get(activeInfo.windowId);
   if (windowTabs) {
