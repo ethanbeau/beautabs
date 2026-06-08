@@ -5,6 +5,8 @@ import {
   DEFAULT_SETTINGS,
   type Settings,
   type PinnedTabEntry,
+  getSessionInitialized,
+  setSessionInitialized,
 } from "../storage";
 import {
   isInitialized,
@@ -33,7 +35,7 @@ import {
 
 let cachedSettings: Settings = DEFAULT_SETTINGS;
 
-function logWorkerTrace(event: string, details: Record<string, unknown>) {
+function logWorkerTrace(event: string, details: Record<string, any>) {
   console.debug(`beautabs:worker:${event}`, details);
 }
 
@@ -50,6 +52,13 @@ async function initializeAllTabs() {
     cachedSettings = await getSettings();
     await initializeLifecycle(cachedSettings);
     await restoreState();
+
+    const sessionInit = await getSessionInitialized();
+    if (sessionInit) {
+      setBrowserStartup(false);
+      return;
+    }
+    await setSessionInitialized(true);
 
     // 2. Query all existing tabs
     const tabs = await chrome.tabs.query({});

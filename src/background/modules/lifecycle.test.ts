@@ -3,9 +3,15 @@ import {
   DEFAULT_SETTINGS,
   invalidateCache,
   saveActivePinnedTab,
+  getActivePinnedTabs,
   type TabState,
 } from "../../storage";
-import { handleTabActivated, handleTabRemoved, initializeLifecycle } from "./lifecycle";
+import {
+  handleTabActivated,
+  handleTabRemoved,
+  handleTabCreated,
+  initializeLifecycle,
+} from "./lifecycle";
 import { pendingRecreationDiscards, tabStateCache, windowTabsMap } from "./state";
 
 type MockFn = ReturnType<typeof vi.fn>;
@@ -151,6 +157,7 @@ function createChromeMock(): MockChrome {
   return {
     runtime: {
       lastError: undefined,
+      getURL: vi.fn((path: string) => path),
     },
     storage: {
       local: {
@@ -578,5 +585,46 @@ describe("Lifecycle tab removal", () => {
 
     expect(tabStateCache.get(40)?.active).toBe(false);
     expect(tabStateCache.get(41)?.active).toBe(true);
+  });
+
+  describe("handleTabCreated", () => {
+    it("saves a pinned web tab to active pinned registry when created", async () => {
+      const tab = makeTab({
+        id: 50,
+        windowId: 1,
+        pinned: true,
+        url: "https://example.com",
+        index: 0,
+      });
+
+      await handleTabCreated(tab);
+
+      const activePinned = await getActivePinnedTabs();
+      expect(activePinned["50"]).toEqual({ url: "https://example.com", index: 0 });
+    });
+
+    it("does not save a non-pinned web tab or native/blank pinned tab when created", async () => {
+      const regularTab = makeTab({
+        id: 51,
+        windowId: 1,
+        pinned: false,
+        url: "https://example.com",
+        index: 1,
+      });
+      const nativePinnedTab = makeTab({
+        id: 52,
+        windowId: 1,
+        pinned: true,
+        url: "chrome://newtab/",
+        index: 2,
+      });
+
+      await handleTabCreated(regularTab);
+      await handleTabCreated(nativePinnedTab);
+
+      const activePinned = await getActivePinnedTabs();
+      expect(activePinned["51"]).toBeUndefined();
+      expect(activePinned["52"]).toBeUndefined();
+    });
   });
 });

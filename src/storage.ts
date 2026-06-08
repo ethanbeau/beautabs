@@ -66,6 +66,7 @@ const SESSION_KEYS = {
   WINDOW_TABS_MAP: "beautabs_window_tabs_map",
   TAB_STATE_CACHE: "beautabs_tab_state_cache",
   PENDING_RECREATION: "beautabs_pending_recreation",
+  INITIALIZED: "beautabs_session_initialized",
 } as const;
 
 // Cache variables to minimize storage I/O
@@ -351,6 +352,23 @@ export async function saveSessionPendingRecreation(pending: Record<string, strin
     const store = getSessionStorage();
     if (!store) return;
     await store.set({ [SESSION_KEYS.PENDING_RECREATION]: pending });
+  });
+}
+
+export async function getSessionInitialized(): Promise<boolean> {
+  return sessionQueue.enqueue(async () => {
+    const store = getSessionStorage();
+    if (!store) return false;
+    const result = await store.get(SESSION_KEYS.INITIALIZED);
+    return Boolean(result[SESSION_KEYS.INITIALIZED]);
+  });
+}
+
+export async function setSessionInitialized(val: boolean): Promise<void> {
+  await sessionQueue.enqueue(async () => {
+    const store = getSessionStorage();
+    if (!store) return;
+    await store.set({ [SESSION_KEYS.INITIALIZED]: val });
   });
 }
 
