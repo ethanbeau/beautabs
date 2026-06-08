@@ -1,11 +1,8 @@
 import {
   applySharedTheme,
   renderSharedBreadcrumbs,
-  getFaviconUrl,
   debounce,
   searchBookmarks,
-  FOLDER_SVG,
-  FALLBACK_PAGE_SVG,
   type BreadcrumbItem,
 } from "../ui-shared";
 import {
@@ -15,6 +12,8 @@ import {
   getSettings,
   type FolderCustomization,
 } from "../storage";
+import { createBookmarkCard } from "../ui/components/bookmark-card";
+import { setupContextMenu } from "../ui/components/context-menu";
 
 // State management
 let rootFolderId = "0";
@@ -61,18 +60,103 @@ const customizeFolderClearBtn = document.getElementById(
 const emojiGrid = document.getElementById("emoji-grid") as HTMLDivElement;
 const colorDotGrid = document.getElementById("color-dot-grid") as HTMLDivElement;
 
-const customContextMenu = document.getElementById("custom-context-menu") as HTMLDivElement;
-const backgroundContextMenu = document.getElementById("background-context-menu") as HTMLDivElement;
-const ctxOpenNewTab = document.getElementById("ctx-open-new-tab") as HTMLButtonElement;
-const ctxOpenIncognito = document.getElementById("ctx-open-incognito") as HTMLButtonElement;
-const ctxCopyUrl = document.getElementById("ctx-copy-url") as HTMLButtonElement;
-const ctxCopyMarkdown = document.getElementById("ctx-copy-markdown") as HTMLButtonElement;
-const ctxEditItem = document.getElementById("ctx-edit-item") as HTMLButtonElement;
-const ctxCustomizeFolder = document.getElementById("ctx-customize-folder") as HTMLButtonElement;
-const ctxDeleteItem = document.getElementById("ctx-delete-item") as HTMLButtonElement;
-const ctxSep1 = document.getElementById("ctx-sep-1") as HTMLDivElement;
-
 const searchFilters = document.getElementById("search-filters") as HTMLDivElement;
+
+const { show: showContextMenu } = setupContextMenu({
+  container: document.getElementById("custom-context-menu") as HTMLDivElement,
+  items: [
+    {
+      id: "open-new-tab",
+      label: "Open in new tab",
+      shouldShow: (item) => !!item.url,
+      onClick: (item) => chrome.tabs.create({ url: item.url }),
+    },
+    {
+      id: "open-incognito",
+      label: "Open in incognito",
+      shouldShow: (item) => !!item.url,
+      onClick: (item) => chrome.windows.create({ url: item.url, incognito: true }),
+    },
+    {
+      id: "copy-url",
+      label: "Copy link address",
+      shouldShow: (item) => !!item.url,
+      onClick: (item) => navigator.clipboard.writeText(item.url!),
+    },
+    {
+      id: "copy-markdown",
+      label: "Copy as Markdown",
+      shouldShow: (item) => !!item.url,
+      onClick: (item) => navigator.clipboard.writeText(`[${item.title || item.url}](${item.url})`),
+    },
+    {
+      id: "sep-1",
+      label: "",
+      shouldShow: (item) => !!item.url,
+      onClick: () => {},
+    },
+    {
+      id: "edit-item",
+      label: "Rename / Edit",
+      onClick: (item) => {
+        selectedNodeId = item.id;
+        selectedNodeUrl = item.url || null;
+        selectedNodeTitle = item.title || "";
+        dialogTitle.textContent = item.url ? "Edit Bookmark" : "Rename Folder";
+        itemNameInput.value = selectedNodeTitle;
+        itemUrlInput.value = selectedNodeUrl || "";
+        urlFormGroup.style.display = item.url ? "block" : "none";
+        addItemDialog.showModal();
+      },
+    },
+    {
+      id: "customize-folder",
+      label: "Customize folder",
+      shouldShow: (item) => !item.url,
+      onClick: async (item) => {
+        selectedNodeId = item.id;
+        customizeFolderNameNode.textContent = item.title || "Untitled";
+        const customization = folderCustomizations[item.id] || {};
+        emojiGrid.querySelectorAll(".emoji-btn").forEach((btn) => {
+          btn.classList.toggle(
+            "active",
+            (btn as HTMLElement).dataset.emoji === customization.emoji,
+          );
+        });
+        colorDotGrid.querySelectorAll(".color-dot-btn").forEach((btn) => {
+          btn.classList.toggle(
+            "active",
+            (btn as HTMLElement).dataset.color === (customization.color || "default"),
+          );
+        });
+        customizeFolderDialog.showModal();
+      },
+    },
+    {
+      id: "sep-2",
+      label: "",
+      onClick: () => {},
+    },
+    {
+      id: "delete-item",
+      label: "Delete",
+      className: "text-danger",
+      onClick: async (item) => {
+        if (
+          confirm(
+            !item.url
+              ? `Are you sure you want to delete folder "${item.title}"?`
+              : `Are you sure you want to delete bookmark "${item.title}"?`,
+          )
+        ) {
+          if (!item.url) await chrome.bookmarks.removeTree(item.id);
+          else await chrome.bookmarks.remove(item.id);
+          renderFolder(currentFolderId);
+        }
+      },
+    },
+  ],
+});
 
 let activeSearchFilter: "all" | "folders" | "bookmarks" | "recent" = "all";
 let selectedNodeId: string | null = null;
@@ -130,49 +214,20 @@ function displayItems(items: chrome.bookmarks.BookmarkTreeNode[], isSearchResult
   const fragment = document.createDocumentFragment();
   items.forEach((item) => {
     if (item.id === "0") return;
-    const card = document.createElement("div");
-    card.className = "grid-item";
-    if (!item.url) card.classList.add("folder");
-    card.dataset.id = item.id;
-    const iconContainer = document.createElement("div");
-    iconContainer.className = "item-icon-large";
-    const customization = folderCustomizations[item.id];
-    if (!item.url) {
-      if (customization?.emoji) {
-        iconContainer.textContent = customization.emoji;
-        iconContainer.style.fontSize = "1.8rem";
-      } else iconContainer.innerHTML = FOLDER_SVG;
-      if (customization?.color && customization.color !== "default")
-        iconContainer.style.color = customization.color;
-    } else {
-      const img = document.createElement("img");
-      img.src = getFaviconUrl(item.url, 64);
-      img.alt = "";
-      img.onerror = () => {
-        iconContainer.innerHTML = FALLBACK_PAGE_SVG;
-      };
-      iconContainer.appendChild(img);
-    }
-    const nameLabel = document.createElement("div");
-    nameLabel.className = "item-name-label";
-    nameLabel.textContent = item.title || (item.url ? new URL(item.url).hostname : "Untitled");
-    const urlLabel = document.createElement("div");
-    urlLabel.className = "item-url-label";
-    if (item.url) {
-      try {
-        urlLabel.textContent = new URL(item.url).hostname;
-      } catch {
-        urlLabel.textContent = item.url;
-      }
-    }
-    const moreBtn = document.createElement("button");
-    moreBtn.className = "item-more-btn";
-    moreBtn.innerHTML = `<svg viewBox="0 0 24 24" width="16" height="16"><path fill="currentColor" d="M12 8c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2zm0 2c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm0 6c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2z"/></svg>`;
-    card.appendChild(iconContainer);
-    card.appendChild(nameLabel);
-    if (item.url) card.appendChild(urlLabel);
-    card.appendChild(moreBtn);
-    card.draggable = true;
+
+    const card = createBookmarkCard({
+      item,
+      customization: folderCustomizations[item.id],
+      isSearchResult,
+      searchQuery: searchInput.value.trim(),
+      variant: "grid",
+      onContextMenu: (e, item) => showContextMenu(e, item),
+      onNavigate: (item) => {
+        folderHistory.push({ id: item.id, title: item.title });
+        renderFolder(item.id);
+      },
+    });
+
     fragment.appendChild(card);
   });
   bookmarksGrid.appendChild(fragment);
@@ -195,11 +250,6 @@ async function renderFolder(folderId: string, fromSearch = false) {
   } catch (err) {
     console.error("Render folder failed:", err);
   }
-}
-
-function hideContextMenus() {
-  customContextMenu.style.display = "none";
-  backgroundContextMenu.style.display = "none";
 }
 
 async function performSearch() {
@@ -379,7 +429,6 @@ bookmarksGrid.addEventListener("drop", async (e) => {
 });
 
 document.addEventListener("DOMContentLoaded", init);
-document.addEventListener("click", hideContextMenus);
 optionsBtn.addEventListener("click", () => chrome.runtime.openOptionsPage());
 clearSearchBtn.addEventListener("click", () => {
   searchInput.value = "";
@@ -402,72 +451,6 @@ searchFilters.addEventListener("click", (e) => {
     activeSearchFilter = btn.dataset.filter as any;
     performSearch();
   }
-});
-
-ctxOpenNewTab.addEventListener(
-  "click",
-  () => selectedNodeUrl && window.open(selectedNodeUrl, "_blank"),
-);
-ctxOpenIncognito.addEventListener(
-  "click",
-  () => selectedNodeUrl && chrome.windows.create({ url: selectedNodeUrl, incognito: true }),
-);
-ctxCopyUrl.addEventListener("click", () => {
-  if (selectedNodeUrl) {
-    navigator.clipboard.writeText(selectedNodeUrl);
-    hideContextMenus();
-  }
-});
-ctxCopyMarkdown.addEventListener("click", () => {
-  if (selectedNodeUrl) {
-    navigator.clipboard.writeText(`[${selectedNodeTitle}](${selectedNodeUrl})`);
-    hideContextMenus();
-  }
-});
-
-ctxEditItem.addEventListener("click", () => {
-  if (selectedNodeId) {
-    itemNameInput.value = selectedNodeTitle;
-    itemUrlInput.value = selectedNodeUrl || "";
-    urlFormGroup.style.display = selectedNodeUrl ? "block" : "none";
-    dialogTitle.textContent = selectedNodeUrl ? "Edit Bookmark" : "Edit Folder";
-    addItemDialog.showModal();
-    hideContextMenus();
-  }
-});
-
-ctxCustomizeFolder.addEventListener("click", () => {
-  if (selectedNodeId) {
-    customizeFolderNameNode.textContent = selectedNodeTitle;
-    const customization = folderCustomizations[selectedNodeId];
-    emojiGrid
-      .querySelectorAll(".emoji-btn")
-      .forEach((btn) =>
-        (btn as HTMLElement).classList.toggle(
-          "active",
-          (btn as HTMLButtonElement).dataset.emoji === customization?.emoji,
-        ),
-      );
-    colorDotGrid
-      .querySelectorAll(".color-dot-btn")
-      .forEach((btn) =>
-        (btn as HTMLElement).classList.toggle(
-          "active",
-          (btn as HTMLButtonElement).dataset.color === (customization?.color || "default"),
-        ),
-      );
-    customizeFolderDialog.showModal();
-    hideContextMenus();
-  }
-});
-
-ctxDeleteItem.addEventListener("click", async () => {
-  if (selectedNodeId && confirm(`Are you sure you want to delete "${selectedNodeTitle}"?`)) {
-    if (selectedNodeUrl) await chrome.bookmarks.remove(selectedNodeId);
-    else await chrome.bookmarks.removeTree(selectedNodeId);
-    renderFolder(currentFolderId);
-  }
-  hideContextMenus();
 });
 
 addItemForm.addEventListener("submit", async (e) => {
@@ -570,23 +553,3 @@ document.addEventListener("keydown", async (e) => {
     updateKeyboardSelection();
   }
 });
-
-function showContextMenu(e: MouseEvent, item: chrome.bookmarks.BookmarkTreeNode) {
-  selectedNodeId = item.id;
-  selectedNodeUrl = item.url || null;
-  selectedNodeTitle = item.title || "";
-  const isBookmark = !!item.url;
-  ctxOpenNewTab.style.display = isBookmark ? "block" : "none";
-  ctxOpenIncognito.style.display = isBookmark ? "block" : "none";
-  ctxCopyUrl.style.display = isBookmark ? "block" : "none";
-  ctxCopyMarkdown.style.display = isBookmark ? "block" : "none";
-  ctxCustomizeFolder.style.display = isBookmark ? "none" : "block";
-  ctxSep1.style.display = isBookmark ? "block" : "none";
-  // Measure with visibility:hidden to avoid a reposition flash
-  customContextMenu.style.visibility = "hidden";
-  customContextMenu.style.display = "block";
-  const rect = customContextMenu.getBoundingClientRect();
-  customContextMenu.style.left = `${Math.min(e.clientX, window.innerWidth - rect.width - 8)}px`;
-  customContextMenu.style.top = `${Math.min(e.clientY, window.innerHeight - rect.height - 8)}px`;
-  customContextMenu.style.visibility = "";
-}
