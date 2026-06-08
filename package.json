@@ -4,21 +4,21 @@
   "description": "Chrome Extension to hibernate inactive tabs and protect pinned workspaces",
   "type": "module",
   "scripts": {
-    "build": "node build.js",
+    "dev": "vite",
+    "build": "vite build",
     "test": "vitest run",
     "lint": "oxlint src",
     "format": "oxfmt --write src",
     "prepare": "husky"
   },
   "devDependencies": {
-    "@minify-html/node": "^0.18.1",
+    "@crxjs/vite-plugin": "2.4.0",
     "@types/chrome": "^0.0.268",
     "husky": "^9.1.7",
-    "lightningcss": "^1.32.0",
     "oxfmt": "^0.52.0",
     "oxlint": "^1.68.0",
-    "rolldown": "^1.0.3",
     "typescript": "^5.4.5",
+    "vite": "^8.0.16",
     "vitest": "^1.6.0"
   }
 }
