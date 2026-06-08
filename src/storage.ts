@@ -94,11 +94,12 @@ class TaskQueue {
 }
 
 const storageQueue = new TaskQueue();
+const sessionQueue = new TaskQueue();
 
 /**
- * Retrieve the current configuration settings.
+ * Internal unqueued version of getSettings
  */
-export async function getSettings(): Promise<Settings> {
+async function _getSettings(): Promise<Settings> {
   if (cachedSettings) return cachedSettings;
 
   const store = getLocalStorage();
@@ -119,6 +120,13 @@ export async function getSettings(): Promise<Settings> {
 }
 
 /**
+ * Retrieve the current configuration settings.
+ */
+export async function getSettings(): Promise<Settings> {
+  return storageQueue.enqueue(_getSettings);
+}
+
+/**
  * Save configuration settings.
  */
 export async function saveSettings(settings: Partial<Settings>): Promise<void> {
@@ -126,7 +134,7 @@ export async function saveSettings(settings: Partial<Settings>): Promise<void> {
     const store = getLocalStorage();
     if (!store) return;
 
-    const current = await getSettings();
+    const current = await _getSettings();
     const updated: Settings = { ...current, ...settings };
 
     // Cleanup deprecated legacy field if it exists in storage
@@ -145,9 +153,9 @@ export interface PinnedTabEntry {
 }
 
 /**
- * Retrieve active pinned tab mappings (tabId as string -> PinnedTabEntry).
+ * Internal unqueued version of getActivePinnedTabs
  */
-export async function getActivePinnedTabs(): Promise<Record<string, PinnedTabEntry>> {
+async function _getActivePinnedTabs(): Promise<Record<string, PinnedTabEntry>> {
   if (cachedPinnedTabs) return { ...cachedPinnedTabs };
 
   const store = getLocalStorage();
@@ -166,6 +174,13 @@ export async function getActivePinnedTabs(): Promise<Record<string, PinnedTabEnt
 }
 
 /**
+ * Retrieve active pinned tab mappings (tabId as string -> PinnedTabEntry).
+ */
+export async function getActivePinnedTabs(): Promise<Record<string, PinnedTabEntry>> {
+  return storageQueue.enqueue(_getActivePinnedTabs);
+}
+
+/**
  * Update active pinned tabs mapping.
  */
 export async function saveActivePinnedTab(
@@ -177,7 +192,7 @@ export async function saveActivePinnedTab(
     const store = getLocalStorage();
     if (!store) return;
 
-    const mappings = await getActivePinnedTabs();
+    const mappings = await _getActivePinnedTabs();
     mappings[tabId.toString()] = { url, index };
 
     await store.set({ [STORAGE_KEYS.ACTIVE_PINNED_TABS]: mappings });
@@ -209,7 +224,7 @@ export async function removeActivePinnedTab(tabId: number): Promise<void> {
     const store = getLocalStorage();
     if (!store) return;
 
-    const mappings = await getActivePinnedTabs();
+    const mappings = await _getActivePinnedTabs();
     delete mappings[tabId.toString()];
 
     await store.set({ [STORAGE_KEYS.ACTIVE_PINNED_TABS]: mappings });
@@ -223,9 +238,9 @@ export interface FolderCustomization {
 }
 
 /**
- * Retrieve all folder customization settings.
+ * Internal unqueued version of getFolderCustomizations
  */
-export async function getFolderCustomizations(): Promise<Record<string, FolderCustomization>> {
+async function _getFolderCustomizations(): Promise<Record<string, FolderCustomization>> {
   if (cachedFolderCustomizations) return { ...cachedFolderCustomizations };
 
   const store = getLocalStorage();
@@ -235,6 +250,13 @@ export async function getFolderCustomizations(): Promise<Record<string, FolderCu
   const customs = result[STORAGE_KEYS.FOLDER_CUSTOMIZATIONS] || {};
   cachedFolderCustomizations = customs;
   return { ...customs };
+}
+
+/**
+ * Retrieve all folder customization settings.
+ */
+export async function getFolderCustomizations(): Promise<Record<string, FolderCustomization>> {
+  return storageQueue.enqueue(_getFolderCustomizations);
 }
 
 /**
@@ -248,7 +270,7 @@ export async function saveFolderCustomization(
     const store = getLocalStorage();
     if (!store) return;
 
-    const current = await getFolderCustomizations();
+    const current = await _getFolderCustomizations();
     current[folderId] = customization;
 
     await store.set({ [STORAGE_KEYS.FOLDER_CUSTOMIZATIONS]: current });
@@ -264,7 +286,7 @@ export async function removeFolderCustomization(folderId: string): Promise<void>
     const store = getLocalStorage();
     if (!store) return;
 
-    const current = await getFolderCustomizations();
+    const current = await _getFolderCustomizations();
     delete current[folderId];
 
     await store.set({ [STORAGE_KEYS.FOLDER_CUSTOMIZATIONS]: current });
@@ -282,42 +304,54 @@ export interface TabState {
 }
 
 export async function getSessionTabStateCache(): Promise<Record<string, TabState>> {
-  const store = getSessionStorage();
-  if (!store) return {};
-  const result = await store.get(SESSION_KEYS.TAB_STATE_CACHE);
-  return result[SESSION_KEYS.TAB_STATE_CACHE] || {};
+  return sessionQueue.enqueue(async () => {
+    const store = getSessionStorage();
+    if (!store) return {};
+    const result = await store.get(SESSION_KEYS.TAB_STATE_CACHE);
+    return result[SESSION_KEYS.TAB_STATE_CACHE] || {};
+  });
 }
 
 export async function saveSessionTabStateCache(cache: Record<string, TabState>): Promise<void> {
-  const store = getSessionStorage();
-  if (!store) return;
-  await store.set({ [SESSION_KEYS.TAB_STATE_CACHE]: cache });
+  await sessionQueue.enqueue(async () => {
+    const store = getSessionStorage();
+    if (!store) return;
+    await store.set({ [SESSION_KEYS.TAB_STATE_CACHE]: cache });
+  });
 }
 
 export async function getSessionWindowTabsMap(): Promise<Record<string, number[]>> {
-  const store = getSessionStorage();
-  if (!store) return {};
-  const result = await store.get(SESSION_KEYS.WINDOW_TABS_MAP);
-  return result[SESSION_KEYS.WINDOW_TABS_MAP] || {};
+  return sessionQueue.enqueue(async () => {
+    const store = getSessionStorage();
+    if (!store) return {};
+    const result = await store.get(SESSION_KEYS.WINDOW_TABS_MAP);
+    return result[SESSION_KEYS.WINDOW_TABS_MAP] || {};
+  });
 }
 
 export async function saveSessionWindowTabsMap(map: Record<string, number[]>): Promise<void> {
-  const store = getSessionStorage();
-  if (!store) return;
-  await store.set({ [SESSION_KEYS.WINDOW_TABS_MAP]: map });
+  await sessionQueue.enqueue(async () => {
+    const store = getSessionStorage();
+    if (!store) return;
+    await store.set({ [SESSION_KEYS.WINDOW_TABS_MAP]: map });
+  });
 }
 
 export async function getSessionPendingRecreation(): Promise<Record<string, string>> {
-  const store = getSessionStorage();
-  if (!store) return {};
-  const result = await store.get(SESSION_KEYS.PENDING_RECREATION);
-  return result[SESSION_KEYS.PENDING_RECREATION] || {};
+  return sessionQueue.enqueue(async () => {
+    const store = getSessionStorage();
+    if (!store) return {};
+    const result = await store.get(SESSION_KEYS.PENDING_RECREATION);
+    return result[SESSION_KEYS.PENDING_RECREATION] || {};
+  });
 }
 
 export async function saveSessionPendingRecreation(pending: Record<string, string>): Promise<void> {
-  const store = getSessionStorage();
-  if (!store) return;
-  await store.set({ [SESSION_KEYS.PENDING_RECREATION]: pending });
+  await sessionQueue.enqueue(async () => {
+    const store = getSessionStorage();
+    if (!store) return;
+    await store.set({ [SESSION_KEYS.PENDING_RECREATION]: pending });
+  });
 }
 
 /**
