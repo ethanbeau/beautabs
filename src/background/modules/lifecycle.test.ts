@@ -364,10 +364,7 @@ describe("Lifecycle tab removal", () => {
 
     await handleTabRemoved(21, { windowId: 1, isWindowClosing: false });
 
-    expect(mockChrome.tabs.create).toHaveBeenNthCalledWith(
-      1,
-      { windowId: 1, active: true },
-    );
+    expect(mockChrome.tabs.create).toHaveBeenNthCalledWith(1, { windowId: 1, active: true });
     expect(mockChrome.tabs.create).toHaveBeenNthCalledWith(
       2,
       {
@@ -397,10 +394,7 @@ describe("Lifecycle tab removal", () => {
     await vi.runOnlyPendingTimersAsync();
     await handleTabRemoved(25, { windowId: 1, isWindowClosing: false });
 
-    expect(mockChrome.tabs.create).toHaveBeenNthCalledWith(
-      1,
-      { windowId: 1, active: true },
-    );
+    expect(mockChrome.tabs.create).toHaveBeenNthCalledWith(1, { windowId: 1, active: true });
     expect(mockChrome.tabs.create).toHaveBeenNthCalledWith(
       2,
       {
@@ -443,10 +437,7 @@ describe("Lifecycle tab removal", () => {
 
     await handleTabRemoved(29, { windowId: 1, isWindowClosing: false });
 
-    expect(mockChrome.tabs.create).toHaveBeenNthCalledWith(
-      1,
-      { windowId: 1, active: true },
-    );
+    expect(mockChrome.tabs.create).toHaveBeenNthCalledWith(1, { windowId: 1, active: true });
     expect(mockChrome.tabs.create).toHaveBeenNthCalledWith(
       2,
       {
@@ -478,10 +469,7 @@ describe("Lifecycle tab removal", () => {
 
     await handleTabRemoved(32, { windowId: 1, isWindowClosing: false });
 
-    expect(mockChrome.tabs.create).toHaveBeenNthCalledWith(
-      1,
-      { windowId: 1, active: true },
-    );
+    expect(mockChrome.tabs.create).toHaveBeenNthCalledWith(1, { windowId: 1, active: true });
     expect(mockChrome.tabs.create).toHaveBeenNthCalledWith(
       2,
       {
