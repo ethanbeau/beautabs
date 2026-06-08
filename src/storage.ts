@@ -47,13 +47,13 @@ export const DEFAULT_SETTINGS: Settings = {
   themeFontFamily: "Outfit",
   customFontFamily: "",
   customFontUrl: "",
-  newTabMode: "dashboard",
+  newTabMode: "minimalist",
   newTabAutoFocusSearch: false,
   newTabEnabled: true,
   newTabCustomBackground: null,
   use24HourClock: false,
   showSeconds: false,
-  newTabBottomGradient: false,
+  newTabBottomGradient: true,
 };
 
 const STORAGE_KEYS = {

@@ -25,12 +25,12 @@ let originalThemeFontSize: "small" | "medium" | "large" = "medium";
 let originalThemeFontFamily: string = "Outfit";
 let originalCustomFontFamily: string = "";
 let originalCustomFontUrl: string = "";
-let originalNewTabMode: "dashboard" | "minimalist" = "dashboard";
+let originalNewTabMode: "dashboard" | "minimalist" = "minimalist";
 let originalNewTabAutoFocusSearch: boolean = false;
 let originalNewTabEnabled: boolean = true;
 let originalUse24HourClock: boolean = false;
 let originalShowSeconds: boolean = false;
-let originalNewTabBottomGradient: boolean = false;
+let originalNewTabBottomGradient: boolean = true;
 let originalNewTabCustomBackground: string | null = null;
 let currentNewTabCustomBackground: string | null = null;
 

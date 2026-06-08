@@ -12,6 +12,7 @@ import {
   getFolderCustomizations,
   saveFolderCustomization,
   removeFolderCustomization,
+  getSettings,
   type FolderCustomization,
 } from "../storage";
 
@@ -20,7 +21,7 @@ let rootFolderId = "0";
 let currentFolderId = "0";
 let searchOriginFolderId: string | null = null;
 let searchOriginHistory: BreadcrumbItem[] = [];
-let newTabMode: "dashboard" | "minimalist" = "dashboard";
+let newTabMode: "dashboard" | "minimalist" = "minimalist";
 let use24HourClock: boolean = false;
 let showSeconds: boolean = false;
 const folderHistory: BreadcrumbItem[] = [];
@@ -243,14 +244,10 @@ async function performSearch() {
 }
 
 async function init() {
-  const res = await chrome.storage.local.get([
-    "beautabs_settings",
-    "beautabs_folder_customizations",
-  ]);
-  const settings = res.beautabs_settings || {};
-  folderCustomizations = res.beautabs_folder_customizations || {};
+  const [settings, customizations] = await Promise.all([getSettings(), getFolderCustomizations()]);
+  folderCustomizations = customizations;
   folderHistory.length = 0;
-  newTabMode = settings.newTabMode || "dashboard";
+  newTabMode = settings.newTabMode || "minimalist";
   rootFolderId = settings.sidebarRootFolderId || "0";
   use24HourClock = settings.use24HourClock === true;
   showSeconds = settings.showSeconds === true;
