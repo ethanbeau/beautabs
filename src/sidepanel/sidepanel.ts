@@ -49,7 +49,7 @@ let selectedNodeUrl: string | null = null;
 let selectedNodeTitle: string = "";
 let dialogMode: "add" | "edit" = "add";
 
-const { show: showContextMenu } = setupContextMenu({
+const { show: showContextMenu, hide: hideContextMenu } = setupContextMenu({
   container: document.getElementById("custom-context-menu") as HTMLDivElement,
   items: [
     {
@@ -137,6 +137,15 @@ const { show: showContextMenu } = setupContextMenu({
 const backgroundContextMenu = document.getElementById("background-context-menu") as HTMLDivElement;
 const bgCtxAddBookmark = document.getElementById("bg-ctx-add-bookmark") as HTMLButtonElement;
 const bgCtxAddFolder = document.getElementById("bg-ctx-add-folder") as HTMLButtonElement;
+
+function hideBackgroundContextMenu() {
+  backgroundContextMenu.style.display = "none";
+}
+
+function hideAllContextMenus() {
+  hideContextMenu();
+  hideBackgroundContextMenu();
+}
 
 const customizeFolderDialog = document.getElementById(
   "customize-folder-dialog",
@@ -327,6 +336,7 @@ async function initializeSidebar() {
 }
 
 function showBackgroundContextMenu(e: MouseEvent) {
+  hideAllContextMenus();
   const isRoot = currentFolderId === "0";
   bgCtxAddBookmark.disabled = isRoot;
   bgCtxAddFolder.disabled = isRoot;
@@ -382,6 +392,7 @@ bookmarksList.addEventListener("contextmenu", (e) => {
   const listItem = (e.target as HTMLElement).closest(".list-item") as HTMLAnchorElement;
   if (listItem && !e.shiftKey) {
     e.preventDefault();
+    hideAllContextMenus();
     if (listItem.dataset.id)
       chrome.bookmarks
         .get(listItem.dataset.id)
@@ -390,6 +401,7 @@ bookmarksList.addEventListener("contextmenu", (e) => {
 });
 
 bookmarksList.addEventListener("dragstart", (e) => {
+  hideAllContextMenus();
   const listItem = (e.target as HTMLElement).closest(".list-item") as HTMLAnchorElement;
   if (listItem && e.dataTransfer && listItem.dataset.id) {
     e.dataTransfer.setData("text/plain", listItem.dataset.id);
@@ -461,6 +473,24 @@ document.addEventListener("contextmenu", (e) => {
   if (target.closest(".list-container")) {
     e.preventDefault();
     showBackgroundContextMenu(e);
+  } else {
+    hideAllContextMenus();
+  }
+});
+
+// Close background context menu on any document click
+document.addEventListener("click", () => {
+  hideBackgroundContextMenu();
+});
+
+// Close background context menu on scroll and resize
+document.addEventListener("scroll", hideBackgroundContextMenu, true);
+window.addEventListener("resize", hideBackgroundContextMenu);
+
+// Close all context menus on Escape key press
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape") {
+    hideAllContextMenus();
   }
 });
 
