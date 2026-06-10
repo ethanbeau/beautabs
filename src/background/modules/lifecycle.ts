@@ -18,6 +18,7 @@ import { handleNewTabRedirect } from "./navigation";
 
 let cachedSettings: Settings = DEFAULT_SETTINGS;
 const pendingActivationUpdates = new Map<number, ReturnType<typeof setTimeout>>();
+const justUndiscardedTabs = new Set<number>();
 
 function logLifecycleTrace(event: string, details: Record<string, unknown>) {
   console.debug(`beautabs:lifecycle:${event}`, details);
@@ -64,6 +65,15 @@ export async function handleTabUpdated(
   tab: chrome.tabs.Tab,
 ) {
   try {
+    const previousState = tabStateCache.get(tabId);
+    if (
+      changeInfo.discarded === false ||
+      (previousState?.discarded === true && tab.discarded === false)
+    ) {
+      justUndiscardedTabs.add(tabId);
+      setTimeout(() => justUndiscardedTabs.delete(tabId), 1000);
+    }
+
     tabStateCache.set(tabId, {
       pinned: tab.pinned || false,
       discarded: tab.discarded || false,
@@ -142,7 +152,11 @@ export async function handleTabUpdated(
 }
 
 function isTrackedAsHibernated(tabId: number) {
-  return pendingRecreationDiscards.has(tabId) || tabStateCache.get(tabId)?.discarded === true;
+  return (
+    pendingRecreationDiscards.has(tabId) ||
+    tabStateCache.get(tabId)?.discarded === true ||
+    justUndiscardedTabs.has(tabId)
+  );
 }
 
 function getRemainingTrackedTabs(windowId: number, removedTabId: number) {
@@ -174,9 +188,7 @@ function onlyDormantPinnedTabsRemain(
 ) {
   return (
     remainingTabs.length > 0 &&
-    remainingTabs.every(
-      ({ tabId, state }) => state.pinned && !state.active && isTrackedAsHibernated(tabId),
-    )
+    remainingTabs.every(({ tabId, state }) => state.pinned && isTrackedAsHibernated(tabId))
   );
 }
 
@@ -345,7 +357,7 @@ export async function handleTabRemoved(tabId: number, removeInfo: chrome.tabs.Ta
     const shouldFastTrackReplacement =
       !removeInfo.isWindowClosing &&
       removedState?.pinned === true &&
-      hadOnlyTrackedPinnedTabsRemaining;
+      hadOnlyDormantPinnedTabsRemaining;
     const clearAlarmPromise = chrome.alarms.clear(getAlarmName(tabId));
     const activePinnedPromise = cachedSettings.persistPinnedTabs
       ? getActivePinnedTabs()
@@ -433,6 +445,12 @@ export async function handleTabRemoved(tabId: number, removeInfo: chrome.tabs.Ta
         ? await remainingTabsPromise
         : await getSettledRemainingTabs(windowId, hadOnlyTrackedPinnedTabsRemaining);
 
+      const onlyDormantPinnedTabsRemainInWindow =
+        onlyPinnedTabsRemainInWindow &&
+        actualRemainingTabs.every(
+          (tab) => tab.discarded || (tab.id !== undefined && pendingRecreationDiscards.has(tab.id)),
+        );
+
       logLifecycleTrace("remaining-tabs", {
         tabId,
         windowId,
@@ -444,9 +462,10 @@ export async function handleTabRemoved(tabId: number, removeInfo: chrome.tabs.Ta
           url: tab.url,
         })),
         onlyPinnedTabsRemainInWindow,
+        onlyDormantPinnedTabsRemainInWindow,
       });
 
-      if (onlyPinnedTabsRemainInWindow) {
+      if (onlyDormantPinnedTabsRemainInWindow) {
         const replacementTab = await chrome.tabs.create({ windowId, active: true });
         await ensureReplacementTabActive(windowId, replacementTab);
         await clearAlarmPromise;
@@ -471,7 +490,19 @@ export async function handleTabRemoved(tabId: number, removeInfo: chrome.tabs.Ta
         await clearAlarmPromise;
         await recreatePinnedTab(windowId, baselineEntry.url, baselineEntry.index, tabId);
 
-        if (!actualRemainingTabs.some((tab) => tab.active)) {
+        const activeTab = actualRemainingTabs.find((tab) => tab.active);
+        const awakeTab = actualRemainingTabs.find(
+          (tab) => tab.id !== undefined && !isTrackedAsHibernated(tab.id),
+        );
+        if (
+          activeTab &&
+          activeTab.id !== undefined &&
+          isTrackedAsHibernated(activeTab.id) &&
+          awakeTab?.id !== undefined
+        ) {
+          await chrome.tabs.update(awakeTab.id, { active: true }).catch(() => {});
+          chrome.tabs.discard(activeTab.id).catch(() => {});
+        } else if (!actualRemainingTabs.some((tab) => tab.active)) {
           const firstId = actualRemainingTabs[0].id;
           if (firstId !== undefined) chrome.tabs.update(firstId, { active: true }).catch(() => {});
         }
@@ -481,8 +512,25 @@ export async function handleTabRemoved(tabId: number, removeInfo: chrome.tabs.Ta
 
     await clearAlarmPromise;
 
-    if (!removeInfo.isWindowClosing && hadOnlyDormantPinnedTabsRemaining) {
-      chrome.windows.remove(windowId).catch(() => {});
+    if (!removeInfo.isWindowClosing) {
+      if (hadOnlyDormantPinnedTabsRemaining) {
+        chrome.windows.remove(windowId).catch(() => {});
+      } else {
+        const actualRemainingTabs = await chrome.tabs.query({ windowId });
+        const activeTab = actualRemainingTabs.find((tab) => tab.active);
+        const awakeTab = actualRemainingTabs.find(
+          (tab) => tab.id !== undefined && !isTrackedAsHibernated(tab.id),
+        );
+        if (
+          activeTab &&
+          activeTab.id !== undefined &&
+          isTrackedAsHibernated(activeTab.id) &&
+          awakeTab?.id !== undefined
+        ) {
+          chrome.tabs.update(awakeTab.id, { active: true }).catch(() => {});
+          chrome.tabs.discard(activeTab.id).catch(() => {});
+        }
+      }
     }
   } catch (error) {
     console.error("Error in onRemoved handler:", error);
