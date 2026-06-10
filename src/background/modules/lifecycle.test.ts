@@ -636,6 +636,26 @@ describe("Lifecycle tab removal", () => {
     expect(mockChrome.tabs.discard).toHaveBeenCalledWith(42);
   });
 
+  it("redirects active focus to an awake pinned tab when the active pinned tab is closed and Chrome activates a non-pinned tab", async () => {
+    setWindowState(1, {
+      44: { pinned: true, discarded: false, active: false, windowId: 1 },
+      45: { pinned: true, discarded: false, active: true, windowId: 1 },
+      46: { pinned: false, discarded: false, active: false, windowId: 1 },
+    });
+    await saveActivePinnedTab(45, "https://docs.example", 1);
+
+    // Simulate Chrome making the regular tab (46) active when active pinned tab (45) is removed
+    mockChrome.tabs.query.mockResolvedValue([
+      makeTab({ id: 44, pinned: true, discarded: false, active: false, windowId: 1 }),
+      makeTab({ id: 46, pinned: false, discarded: false, active: true, windowId: 1 }),
+    ]);
+
+    await handleTabRemoved(45, { windowId: 1, isWindowClosing: false });
+
+    // Pinned tab (45) is recreated, and focus is redirected to awake pinned tab (44) instead of regular tab (46)
+    expect(mockChrome.tabs.update).toHaveBeenCalledWith(44, { active: true });
+  });
+
   it("closes the window when the replacement tab is closed before the pinned tab finishes discarding", async () => {
     setWindowState(1, {
       30: { pinned: false, discarded: false, active: true, windowId: 1 },
