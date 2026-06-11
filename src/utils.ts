@@ -11,8 +11,9 @@ export function cn(...classes: (string | undefined | null | false)[]): string {
  * Helper to normalize URLs for duplicate comparison (ignores trailing slashes)
  */
 export function normalizeUrl(urlStr: string): string {
-  if (normalizationCache.has(urlStr)) {
-    return normalizationCache.get(urlStr)!;
+  const cached = normalizationCache.get(urlStr);
+  if (cached !== undefined) {
+    return cached;
   }
   try {
     const url = new URL(urlStr);

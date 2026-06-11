@@ -1,105 +1,165 @@
-import { getSettings, saveSettings, DEFAULT_SETTINGS } from "../storage";
+import { getSettings, saveSettings, DEFAULT_SETTINGS, type Settings } from "../storage";
 import { applyTheme } from "../theme";
 import { isHostExempt, cn } from "../utils";
 
-// State variables
-let originalTimeout: number = 30;
-let originalExceptions: string[] = [];
-let originalExemptAudible: boolean = true;
-let originalExemptActiveFocused: boolean = false;
-let originalHibernateRegular: boolean = true;
-let originalHibernatePinned: boolean = true;
-let originalPersistPinned: boolean = true;
-let originalSidebarRootFolderId: string = "0";
-let originalEnableSidebar: boolean = true;
+// ---------------------------------------------------------------------------
+// Schema-driven form binding
+// ---------------------------------------------------------------------------
+// Each SettingBinding maps a Settings key to a DOM element and describes how
+// to read and write its value. Adding a new setting only requires one new
+// entry here — loadConfig, saveConfig, and checkIfChanged all loop over these
+// bindings automatically.
+// ---------------------------------------------------------------------------
 
-// Theme and Advanced settings state variables
-let originalThemeAccent: string = "#f59f00";
-let originalThemeBgLight: string = "#f7f7f7";
-let originalThemeBgDark: string = "#121212";
+type BindingType = "checkbox" | "number" | "value" | "custom";
 
-let originalSidebarSearchAutoFocus: boolean = true;
-let originalSidebarShowFavicons: boolean = true;
-let originalThemeMode: "system" | "light" | "dark" = "system";
-let originalThemeFontSize: "small" | "medium" | "large" = "medium";
-let originalThemeFontFamily: string = "Outfit";
-let originalCustomFontFamily: string = "";
-let originalCustomFontUrl: string = "";
-let originalNewTabMode: "dashboard" | "minimalist" = "minimalist";
-let originalNewTabAutoFocusSearch: boolean = false;
-let originalNewTabEnabled: boolean = true;
-let originalUse24HourClock: boolean = false;
-let originalShowSeconds: boolean = false;
-let originalNewTabBottomGradient: boolean = true;
+interface SettingBinding<K extends keyof Settings = keyof Settings> {
+  key: K;
+  type: BindingType;
+  elementId?: string;
+  /** Override: read current value from the DOM (for custom fields) */
+  get?: () => Settings[K];
+  /** Override: set DOM value from stored settings value */
+  set?: (val: Settings[K]) => void;
+  /** Override: compare stored vs current (default: ===) */
+  equal?: (a: Settings[K], b: Settings[K]) => boolean;
+}
+
+function inputEl(id: string): HTMLInputElement {
+  return document.getElementById(id) as HTMLInputElement;
+}
+function selectEl(id: string): HTMLSelectElement {
+  return document.getElementById(id) as HTMLSelectElement;
+}
+
+// ---------------------------------------------------------------------------
+// Custom fields that don't map 1:1 to a single element
+// ---------------------------------------------------------------------------
+const exceptionsInput = document.getElementById("exceptions-input") as HTMLTextAreaElement;
+
+function getExceptionsFromInput(): string[] {
+  return exceptionsInput.value
+    .split("\n")
+    .map((line) => line.trim())
+    .filter((line) => line !== "");
+}
+
+// ---------------------------------------------------------------------------
+// Binding registry
+// ---------------------------------------------------------------------------
+const SETTING_BINDINGS: SettingBinding[] = [
+  { key: "hibernationTimeout", type: "number", elementId: "timeout-input" },
+  { key: "exemptAudible", type: "checkbox", elementId: "exempt-audible-input" },
+  { key: "exemptActiveOnlyFocused", type: "checkbox", elementId: "exempt-active-focused-input" },
+  { key: "hibernateRegularTabs", type: "checkbox", elementId: "hibernate-regular-input" },
+  { key: "hibernatePinnedTabs", type: "checkbox", elementId: "hibernate-pinned-input" },
+  { key: "persistPinnedTabs", type: "checkbox", elementId: "persist-pinned-input" },
+  { key: "enableSidebar", type: "checkbox", elementId: "enable-sidebar-input" },
+  { key: "sidebarSearchAutoFocus", type: "checkbox", elementId: "sidebar-search-autofocus-input" },
+  { key: "sidebarShowFavicons", type: "checkbox", elementId: "sidebar-show-favicons-input" },
+  { key: "newTabEnabled", type: "checkbox", elementId: "new-tab-enabled-input" },
+  { key: "newTabAutoFocusSearch", type: "checkbox", elementId: "new-tab-search-autofocus-input" },
+  { key: "use24HourClock", type: "checkbox", elementId: "use-24hour-clock-input" },
+  { key: "showSeconds", type: "checkbox", elementId: "show-seconds-input" },
+  { key: "newTabBottomGradient", type: "checkbox", elementId: "new-tab-bottom-gradient-input" },
+  { key: "themeAccent", type: "value", elementId: "theme-accent-input" },
+  { key: "themeBgLight", type: "value", elementId: "theme-light-bg-input" },
+  { key: "themeBgDark", type: "value", elementId: "theme-dark-bg-input" },
+  { key: "themeMode", type: "value", elementId: "theme-mode-select" },
+  { key: "themeFontSize", type: "value", elementId: "theme-font-size-select" },
+  { key: "themeFontFamily", type: "value", elementId: "theme-font-family-select" },
+  { key: "customFontFamily", type: "value", elementId: "custom-font-family-input" },
+  { key: "customFontUrl", type: "value", elementId: "custom-font-url-input" },
+  { key: "newTabMode", type: "value", elementId: "new-tab-mode-select" },
+  // sidebarRootFolderId is managed separately (needs async dropdown population)
+  // newTabCustomBackground is managed separately (file upload)
+  // exceptionsList is managed separately (multiline textarea → string[])
+  {
+    key: "sidebarRootFolderId",
+    type: "custom",
+    get: () => selectEl("sidebar-root-select").value as Settings["sidebarRootFolderId"],
+    set: (val) => {
+      selectEl("sidebar-root-select").value = val as string;
+    },
+  },
+  {
+    key: "exceptionsList",
+    type: "custom",
+    get: () => getExceptionsFromInput() as Settings["exceptionsList"],
+    set: (val) => {
+      exceptionsInput.value = (val as string[]).join("\n");
+    },
+    equal: (a, b) => JSON.stringify(a) === JSON.stringify(b),
+  },
+];
+
+// ---------------------------------------------------------------------------
+// Generic helpers that operate on SETTING_BINDINGS
+// ---------------------------------------------------------------------------
+
+function getElementValue(binding: SettingBinding): any {
+  if (binding.get) return binding.get();
+  const el = document.getElementById(binding.elementId!) as HTMLInputElement | HTMLSelectElement;
+  if (!el) return undefined;
+  if (binding.type === "checkbox") return (el as HTMLInputElement).checked;
+  if (binding.type === "number") return parseInt((el as HTMLInputElement).value, 10);
+  return (el as HTMLInputElement | HTMLSelectElement).value;
+}
+
+function setElementValue(binding: SettingBinding, val: any): void {
+  if (binding.set) {
+    binding.set(val);
+    return;
+  }
+  const el = document.getElementById(binding.elementId!) as HTMLInputElement | HTMLSelectElement;
+  if (!el) return;
+  if (binding.type === "checkbox") (el as HTMLInputElement).checked = Boolean(val);
+  else (el as HTMLInputElement | HTMLSelectElement).value = val ?? "";
+}
+
+function valuesEqual(binding: SettingBinding, a: any, b: any): boolean {
+  if (binding.equal) return binding.equal(a, b);
+  if (binding.type === "value" && typeof a === "string" && typeof b === "string") {
+    return a.toLowerCase() === b.toLowerCase();
+  }
+  return a === b;
+}
+
+// ---------------------------------------------------------------------------
+// State — only for fields that can't be driven by a binding
+// ---------------------------------------------------------------------------
 let originalNewTabCustomBackground: string | null = null;
 let currentNewTabCustomBackground: string | null = null;
 
-// DOM Elements
-const timeoutInput = document.getElementById("timeout-input") as HTMLInputElement;
+// ---------------------------------------------------------------------------
+// Static DOM references (non-binding UI elements)
+// ---------------------------------------------------------------------------
 const saveBtn = document.getElementById("save-btn") as HTMLButtonElement;
 const restoreBtn = document.getElementById("restore-btn") as HTMLButtonElement;
 const statusMessage = document.getElementById("status-message") as HTMLDivElement;
 
-const exemptAudibleInput = document.getElementById("exempt-audible-input") as HTMLInputElement;
-const exemptActiveFocusedInput = document.getElementById(
-  "exempt-active-focused-input",
-) as HTMLInputElement;
-const hibernateRegularInput = document.getElementById(
-  "hibernate-regular-input",
-) as HTMLInputElement;
-const hibernatePinnedInput = document.getElementById("hibernate-pinned-input") as HTMLInputElement;
-const persistPinnedInput = document.getElementById("persist-pinned-input") as HTMLInputElement;
-const exceptionsInput = document.getElementById("exceptions-input") as HTMLTextAreaElement;
-const sidebarRootSelect = document.getElementById("sidebar-root-select") as HTMLSelectElement;
-const enableSidebarInput = document.getElementById("enable-sidebar-input") as HTMLInputElement;
-const sidebarSearchAutoFocusInput = document.getElementById(
-  "sidebar-search-autofocus-input",
-) as HTMLInputElement;
-const sidebarShowFaviconsInput = document.getElementById(
-  "sidebar-show-favicons-input",
-) as HTMLInputElement;
 const sidebarRootSection = document.getElementById("sidebar-root-section") as HTMLDivElement;
 const testSidebarBtn = document.getElementById("test-sidebar-btn") as HTMLButtonElement;
-
-const newTabModeSelect = document.getElementById("new-tab-mode-select") as HTMLSelectElement;
 const minimalistClockSettings = document.getElementById(
   "minimalist-clock-settings",
 ) as HTMLDivElement;
-const newTabSearchAutoFocusInput = document.getElementById(
-  "new-tab-search-autofocus-input",
-) as HTMLInputElement;
-const newTabEnabledInput = document.getElementById("new-tab-enabled-input") as HTMLInputElement;
-const use24HourClockInput = document.getElementById("use-24hour-clock-input") as HTMLInputElement;
-const showSecondsInput = document.getElementById("show-seconds-input") as HTMLInputElement;
-const newTabBottomGradientInput = document.getElementById(
-  "new-tab-bottom-gradient-input",
-) as HTMLInputElement;
-const bgUploadBtn = document.getElementById("bg-upload-btn") as HTMLButtonElement;
-const bgUploadInput = document.getElementById("bg-upload-input") as HTMLInputElement;
-const bgClearBtn = document.getElementById("bg-clear-btn") as HTMLButtonElement;
-const bgPreviewContainer = document.getElementById("bg-preview-container") as HTMLDivElement;
-const bgPreviewImg = document.getElementById("bg-preview-img") as HTMLImageElement;
-
-// Theme color & preference DOM Elements
-const themeAccentInput = document.getElementById("theme-accent-input") as HTMLInputElement;
-const themeLightBgInput = document.getElementById("theme-light-bg-input") as HTMLInputElement;
-const themeDarkBgInput = document.getElementById("theme-dark-bg-input") as HTMLInputElement;
-const themeModeSelect = document.getElementById("theme-mode-select") as HTMLSelectElement;
-const themeFontSizeSelect = document.getElementById("theme-font-size-select") as HTMLSelectElement;
-const themeFontFamilySelect = document.getElementById(
-  "theme-font-family-select",
-) as HTMLSelectElement;
 const customFontSettings = document.getElementById("custom-font-settings") as HTMLDivElement;
-const customFontFamilyInput = document.getElementById(
-  "custom-font-family-input",
-) as HTMLInputElement;
-const customFontUrlInput = document.getElementById("custom-font-url-input") as HTMLInputElement;
+
+const themeAccentInput = inputEl("theme-accent-input");
+const themeLightBgInput = inputEl("theme-light-bg-input");
+const themeDarkBgInput = inputEl("theme-dark-bg-input");
+const themeModeSelect = selectEl("theme-mode-select");
+const themeFontSizeSelect = selectEl("theme-font-size-select");
+const themeFontFamilySelect = selectEl("theme-font-family-select");
+const customFontFamilyInput = inputEl("custom-font-family-input");
+const customFontUrlInput = inputEl("custom-font-url-input");
+const newTabModeSelect = selectEl("new-tab-mode-select");
+const enableSidebarInput = inputEl("enable-sidebar-input");
 
 const accentPresets = document.getElementById("accent-presets") as HTMLDivElement;
 const lightBgPresets = document.getElementById("light-bg-presets") as HTMLDivElement;
 const darkBgPresets = document.getElementById("dark-bg-presets") as HTMLDivElement;
 
-// Dashboard DOM Elements
 const statTotalTabs = document.getElementById("stat-total-tabs") as HTMLSpanElement;
 const statActiveTabs = document.getElementById("stat-active-tabs") as HTMLSpanElement;
 const statHibernatedTabs = document.getElementById("stat-hibernated-tabs") as HTMLSpanElement;
@@ -110,7 +170,20 @@ const memorySavedPercentage = document.getElementById("memory-saved-percentage")
 const btnHibernateNow = document.getElementById("btn-hibernate-now") as HTMLButtonElement;
 const btnWakeAll = document.getElementById("btn-wake-all") as HTMLButtonElement;
 
-// Helper to show status message
+const bgUploadBtn = document.getElementById("bg-upload-btn") as HTMLButtonElement;
+const bgUploadInput = document.getElementById("bg-upload-input") as HTMLInputElement;
+const bgClearBtn = document.getElementById("bg-clear-btn") as HTMLButtonElement;
+const bgPreviewContainer = document.getElementById("bg-preview-container") as HTMLDivElement;
+const bgPreviewImg = document.getElementById("bg-preview-img") as HTMLImageElement;
+
+// ---------------------------------------------------------------------------
+// Saved snapshot — populated by loadConfig and updated after a successful save
+// ---------------------------------------------------------------------------
+let savedSnapshot: Partial<Settings> = {};
+
+// ---------------------------------------------------------------------------
+// Utility helpers
+// ---------------------------------------------------------------------------
 function showStatus(text: string, type: "success" | "error") {
   statusMessage.textContent = text;
   statusMessage.className = cn("status-message", "show", type);
@@ -119,177 +192,56 @@ function showStatus(text: string, type: "success" | "error") {
   }, 3000);
 }
 
-// Compare two string arrays
-function arraysEqual(a: string[], b: string[]): boolean {
-  if (a.length !== b.length) return false;
-  for (let i = 0; i < a.length; i++) {
-    if (a[i] !== b[i]) return false;
-  }
-  return true;
-}
-
-// Parse text area lines to clean array
-function getExceptionsFromInput(): string[] {
-  return exceptionsInput.value
-    .split("\n")
-    .map((line) => line.trim())
-    .filter((line) => line !== "");
-}
-
-// Update preset swatches active visual indicator based on current input values
 function updatePresetSwatchesVisuals() {
   const highlightActiveSwatch = (presetsContainer: HTMLDivElement, targetColor: string) => {
-    const swatches = presetsContainer.querySelectorAll(".preset-swatch");
-    swatches.forEach((swatch) => {
+    presetsContainer.querySelectorAll(".preset-swatch").forEach((swatch) => {
       const color = swatch.getAttribute("data-color");
-      if (color && color.toLowerCase() === targetColor.toLowerCase()) {
-        swatch.classList.add("active");
-      } else {
-        swatch.classList.remove("active");
-      }
+      swatch.classList.toggle(
+        "active",
+        !!color && color.toLowerCase() === targetColor.toLowerCase(),
+      );
     });
   };
-
   highlightActiveSwatch(accentPresets, themeAccentInput.value);
   highlightActiveSwatch(lightBgPresets, themeLightBgInput.value);
   highlightActiveSwatch(darkBgPresets, themeDarkBgInput.value);
 }
 
-// Check if current configurations differ from the saved settings
 function checkIfChanged() {
-  const currentTimeout = parseInt(timeoutInput.value, 10);
-  const currentExemptAudible = exemptAudibleInput.checked;
-  const currentExemptActiveFocused = exemptActiveFocusedInput.checked;
-  const currentHibernateRegular = hibernateRegularInput.checked;
-  const currentHibernatePinned = hibernatePinnedInput.checked;
-  const currentPersistPinned = persistPinnedInput.checked;
-  const currentExceptions = getExceptionsFromInput();
-  const currentSidebarRootFolderId = sidebarRootSelect.value;
-  const currentEnableSidebar = enableSidebarInput.checked;
-  const currentSidebarSearchAutoFocus = sidebarSearchAutoFocusInput.checked;
-  const currentSidebarShowFavicons = sidebarShowFaviconsInput.checked;
-
-  const currentThemeAccent = themeAccentInput.value;
-  const currentThemeBgLight = themeLightBgInput.value;
-  const currentThemeBgDark = themeDarkBgInput.value;
-  const currentThemeMode = themeModeSelect.value as "system" | "light" | "dark";
-  const currentThemeFontSize = themeFontSizeSelect.value as "small" | "medium" | "large";
-  const currentThemeFontFamily = themeFontFamilySelect.value;
-  const currentCustomFontFamily = customFontFamilyInput.value;
-  const currentCustomFontUrl = customFontUrlInput.value;
-  const currentNewTabMode = newTabModeSelect.value as "dashboard" | "minimalist";
-  const currentNewTabAutoFocusSearch = newTabSearchAutoFocusInput.checked;
-  const currentNewTabEnabled = newTabEnabledInput.checked;
-  const currentUse24HourClock = use24HourClockInput.checked;
-  const currentShowSeconds = showSecondsInput.checked;
-  const currentNewTabBottomGradient = newTabBottomGradientInput.checked;
-
-  const hasChanged =
-    currentTimeout !== originalTimeout ||
-    currentExemptAudible !== originalExemptAudible ||
-    currentExemptActiveFocused !== originalExemptActiveFocused ||
-    currentHibernateRegular !== originalHibernateRegular ||
-    currentHibernatePinned !== originalHibernatePinned ||
-    currentPersistPinned !== originalPersistPinned ||
-    currentSidebarRootFolderId !== originalSidebarRootFolderId ||
-    currentEnableSidebar !== originalEnableSidebar ||
-    currentSidebarSearchAutoFocus !== originalSidebarSearchAutoFocus ||
-    currentSidebarShowFavicons !== originalSidebarShowFavicons ||
-    currentThemeAccent.toLowerCase() !== originalThemeAccent.toLowerCase() ||
-    currentThemeBgLight.toLowerCase() !== originalThemeBgLight.toLowerCase() ||
-    currentThemeBgDark.toLowerCase() !== originalThemeBgDark.toLowerCase() ||
-    currentThemeMode !== originalThemeMode ||
-    currentThemeFontSize !== originalThemeFontSize ||
-    currentThemeFontFamily !== originalThemeFontFamily ||
-    currentCustomFontFamily !== originalCustomFontFamily ||
-    currentCustomFontUrl !== originalCustomFontUrl ||
-    currentNewTabMode !== originalNewTabMode ||
-    currentNewTabAutoFocusSearch !== originalNewTabAutoFocusSearch ||
-    currentNewTabEnabled !== originalNewTabEnabled ||
-    currentUse24HourClock !== originalUse24HourClock ||
-    currentShowSeconds !== originalShowSeconds ||
-    currentNewTabBottomGradient !== originalNewTabBottomGradient ||
-    currentNewTabCustomBackground !== originalNewTabCustomBackground ||
-    !arraysEqual(currentExceptions, originalExceptions);
-
-  saveBtn.disabled = !hasChanged;
-}
-
-interface FolderOption {
-  id: string;
-  title: string;
-}
-
-function collectFolders(
-  nodes: chrome.bookmarks.BookmarkTreeNode[],
-  list: FolderOption[],
-  depth = 0,
-) {
-  nodes.forEach((node) => {
-    if (!node.url) {
-      // It's a folder
-      const prefix = "\u00A0\u00A0".repeat(depth);
-      let title = node.title;
-      if (node.id === "0") {
-        title = "All Bookmarks (Root)";
-      } else if (!title) {
-        title = `Folder ${node.id}`;
-      }
-      list.push({
-        id: node.id,
-        title: prefix + title,
-      });
-      if (node.children) {
-        collectFolders(node.children, list, depth + 1);
-      }
-    }
+  // Check all schema-bound fields
+  const bindingChanged = SETTING_BINDINGS.some((binding) => {
+    const current = getElementValue(binding);
+    const original = (savedSnapshot as any)[binding.key];
+    return !valuesEqual(binding, current, original);
   });
+
+  // Check custom background (file-upload field, not in bindings)
+  const backgroundChanged = currentNewTabCustomBackground !== originalNewTabCustomBackground;
+
+  saveBtn.disabled = !bindingChanged && !backgroundChanged;
 }
 
-async function populateFoldersDropdown() {
-  try {
-    const tree = await chrome.bookmarks.getTree();
-    const folders: FolderOption[] = [];
-    collectFolders(tree, folders);
-
-    sidebarRootSelect.innerHTML = "";
-    folders.forEach((f) => {
-      const option = document.createElement("option");
-      option.value = f.id;
-      option.textContent = f.title;
-      sidebarRootSelect.appendChild(option);
-    });
-  } catch (error) {
-    console.error("Failed to fetch bookmark folders:", error);
-    sidebarRootSelect.innerHTML = `
-      <option value="0">All Bookmarks (Root)</option>
-      <option value="1">Bookmarks Bar</option>
-      <option value="2">Other Bookmarks</option>
-      <option value="3">Mobile Bookmarks</option>
-    `;
-  }
-}
-
+// ---------------------------------------------------------------------------
+// Visibility toggles
+// ---------------------------------------------------------------------------
 function toggleSidebarRootVisibility(enabled: boolean) {
-  if (sidebarRootSection) {
-    sidebarRootSection.style.display = enabled ? "block" : "none";
-  }
+  if (sidebarRootSection) sidebarRootSection.style.display = enabled ? "block" : "none";
 }
 
 function toggleMinimalistSettings() {
-  if (minimalistClockSettings) {
+  if (minimalistClockSettings)
     minimalistClockSettings.style.display =
       newTabModeSelect.value === "minimalist" ? "block" : "none";
-  }
 }
 
 function toggleCustomFontSettings() {
-  if (customFontSettings) {
+  if (customFontSettings)
     customFontSettings.style.display = themeFontFamilySelect.value === "Custom" ? "block" : "none";
-  }
 }
 
-// Apply real-time preview of settings
+// ---------------------------------------------------------------------------
+// Live theme preview
+// ---------------------------------------------------------------------------
 function previewTheme() {
   applyTheme({
     themeAccent: themeAccentInput.value,
@@ -305,66 +257,73 @@ function previewTheme() {
   checkIfChanged();
 }
 
-// Load current configuration
+// ---------------------------------------------------------------------------
+// Sidebar root folder dropdown
+// ---------------------------------------------------------------------------
+interface FolderOption {
+  id: string;
+  title: string;
+}
+
+function collectFolders(
+  nodes: chrome.bookmarks.BookmarkTreeNode[],
+  list: FolderOption[],
+  depth = 0,
+) {
+  nodes.forEach((node) => {
+    if (!node.url) {
+      const prefix = "\u00A0\u00A0".repeat(depth);
+      let title = node.title;
+      if (node.id === "0") title = "All Bookmarks (Root)";
+      else if (!title) title = `Folder ${node.id}`;
+      list.push({ id: node.id, title: prefix + title });
+      if (node.children) collectFolders(node.children, list, depth + 1);
+    }
+  });
+}
+
+async function populateFoldersDropdown() {
+  try {
+    const tree = await chrome.bookmarks.getTree();
+    const folders: FolderOption[] = [];
+    collectFolders(tree, folders);
+    const sidebarRootSelect = selectEl("sidebar-root-select");
+    sidebarRootSelect.innerHTML = "";
+    folders.forEach((f) => {
+      const option = document.createElement("option");
+      option.value = f.id;
+      option.textContent = f.title;
+      sidebarRootSelect.appendChild(option);
+    });
+  } catch (error) {
+    console.error("Failed to fetch bookmark folders:", error);
+    selectEl("sidebar-root-select").innerHTML = `
+      <option value="0">All Bookmarks (Root)</option>
+      <option value="1">Bookmarks Bar</option>
+      <option value="2">Other Bookmarks</option>
+      <option value="3">Mobile Bookmarks</option>
+    `;
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Load / Save / Restore
+// ---------------------------------------------------------------------------
 async function loadConfig() {
   try {
     const settings = await getSettings();
-    originalTimeout = settings.hibernationTimeout;
-    originalExceptions = [...settings.exceptionsList];
-    originalExemptAudible = settings.exemptAudible;
-    originalExemptActiveFocused = settings.exemptActiveOnlyFocused;
-    originalHibernateRegular = settings.hibernateRegularTabs;
-    originalHibernatePinned = settings.hibernatePinnedTabs;
-    originalPersistPinned = settings.persistPinnedTabs;
-    originalSidebarRootFolderId = settings.sidebarRootFolderId || "0";
-    originalEnableSidebar = settings.enableSidebar !== false;
 
-    originalThemeAccent = settings.themeAccent || "#f59f00";
-    originalThemeBgLight = settings.themeBgLight || "#f7f7f7";
-    originalThemeBgDark = settings.themeBgDark || "#121212";
+    // Populate the sidebar dropdown before writing its value
+    await populateFoldersDropdown();
 
-    originalSidebarSearchAutoFocus = settings.sidebarSearchAutoFocus !== false;
-    originalSidebarShowFavicons = settings.sidebarShowFavicons !== false;
-    originalThemeMode = settings.themeMode || "system";
-    originalThemeFontSize = settings.themeFontSize || "medium";
-    originalThemeFontFamily = settings.themeFontFamily || "Outfit";
-    originalCustomFontFamily = settings.customFontFamily || "";
-    originalCustomFontUrl = settings.customFontUrl || "";
-    originalNewTabMode = settings.newTabMode || "dashboard";
-    originalNewTabAutoFocusSearch = settings.newTabAutoFocusSearch === true;
-    originalNewTabEnabled = settings.newTabEnabled !== false;
-    originalUse24HourClock = settings.use24HourClock === true;
-    originalShowSeconds = settings.showSeconds === true;
-    originalNewTabBottomGradient = settings.newTabBottomGradient === true;
-    originalNewTabCustomBackground = settings.newTabCustomBackground || null;
+    // Write all schema-bound values into the DOM
+    for (const binding of SETTING_BINDINGS) {
+      setElementValue(binding, (settings as any)[binding.key]);
+    }
+
+    // Handle background image (custom field)
+    originalNewTabCustomBackground = settings.newTabCustomBackground ?? null;
     currentNewTabCustomBackground = originalNewTabCustomBackground;
-
-    timeoutInput.value = originalTimeout.toString();
-    exemptAudibleInput.checked = originalExemptAudible;
-    exemptActiveFocusedInput.checked = originalExemptActiveFocused;
-    hibernateRegularInput.checked = originalHibernateRegular;
-    hibernatePinnedInput.checked = originalHibernatePinned;
-    persistPinnedInput.checked = originalPersistPinned;
-    exceptionsInput.value = originalExceptions.join("\n");
-    enableSidebarInput.checked = originalEnableSidebar;
-    sidebarSearchAutoFocusInput.checked = originalSidebarSearchAutoFocus;
-    sidebarShowFaviconsInput.checked = originalSidebarShowFavicons;
-
-    themeAccentInput.value = originalThemeAccent;
-    themeLightBgInput.value = originalThemeBgLight;
-    themeDarkBgInput.value = originalThemeBgDark;
-    themeModeSelect.value = originalThemeMode;
-    themeFontSizeSelect.value = originalThemeFontSize;
-    themeFontFamilySelect.value = originalThemeFontFamily;
-    customFontFamilyInput.value = originalCustomFontFamily;
-    customFontUrlInput.value = originalCustomFontUrl;
-    newTabModeSelect.value = originalNewTabMode;
-    newTabSearchAutoFocusInput.checked = originalNewTabAutoFocusSearch;
-    newTabEnabledInput.checked = originalNewTabEnabled;
-    use24HourClockInput.checked = originalUse24HourClock;
-    showSecondsInput.checked = originalShowSeconds;
-    newTabBottomGradientInput.checked = originalNewTabBottomGradient;
-
     if (currentNewTabCustomBackground) {
       bgPreviewImg.src = currentNewTabCustomBackground;
       bgPreviewContainer.style.display = "block";
@@ -374,32 +333,29 @@ async function loadConfig() {
       bgClearBtn.style.display = "none";
     }
 
-    // Load dropdown folders first
-    await populateFoldersDropdown();
-    sidebarRootSelect.value = originalSidebarRootFolderId;
+    // Snapshot the loaded settings for dirty-check comparisons
+    savedSnapshot = { ...settings };
 
-    toggleSidebarRootVisibility(originalEnableSidebar);
-    toggleMinimalistSettings();
-    toggleCustomFontSettings();
-
-    // Apply theme
+    // Apply live theme & conditional visibility
     applyTheme({
-      themeAccent: originalThemeAccent,
-      themeBgLight: originalThemeBgLight,
-      themeBgDark: originalThemeBgDark,
-      themeMode: originalThemeMode,
-      themeFontSize: originalThemeFontSize,
-      themeFontFamily: originalThemeFontFamily,
-      customFontFamily: originalCustomFontFamily,
-      customFontUrl: originalCustomFontUrl,
+      themeAccent: settings.themeAccent,
+      themeBgLight: settings.themeBgLight,
+      themeBgDark: settings.themeBgDark,
+      themeMode: settings.themeMode,
+      themeFontSize: settings.themeFontSize,
+      themeFontFamily: settings.themeFontFamily,
+      customFontFamily: settings.customFontFamily,
+      customFontUrl: settings.customFontUrl,
     });
 
-    const settingsContainer = document.querySelector(".settings-container") as HTMLDivElement;
-    if (settingsContainer) {
-      settingsContainer.classList.remove("not-initialized");
-    }
-
+    toggleSidebarRootVisibility(settings.enableSidebar !== false);
+    toggleMinimalistSettings();
+    toggleCustomFontSettings();
     updatePresetSwatchesVisuals();
+
+    const settingsContainer = document.querySelector(".settings-container") as HTMLDivElement;
+    if (settingsContainer) settingsContainer.classList.remove("not-initialized");
+
     checkIfChanged();
   } catch (error) {
     console.error("Failed to load settings", error);
@@ -407,98 +363,27 @@ async function loadConfig() {
   }
 }
 
-// Save all configurations to storage
 async function saveConfig() {
-  const timeoutValue = parseInt(timeoutInput.value, 10);
-
+  // Validate timeout separately (has range constraint)
+  const timeoutEl = inputEl("timeout-input");
+  const timeoutValue = parseInt(timeoutEl.value, 10);
   if (isNaN(timeoutValue) || timeoutValue < 1 || timeoutValue > 1440) {
     showStatus("Please enter a timeout between 1 and 1440 minutes.", "error");
     return;
   }
 
-  const exceptionsList = getExceptionsFromInput();
-  const exemptAudible = exemptAudibleInput.checked;
-  const exemptActiveOnlyFocused = exemptActiveFocusedInput.checked;
-  const hibernateRegularTabs = hibernateRegularInput.checked;
-  const hibernatePinnedTabs = hibernatePinnedInput.checked;
-  const persistPinnedTabs = persistPinnedInput.checked;
-  const sidebarRootFolderId = sidebarRootSelect.value;
-  const enableSidebar = enableSidebarInput.checked;
-  const sidebarSearchAutoFocus = sidebarSearchAutoFocusInput.checked;
-  const sidebarShowFavicons = sidebarShowFaviconsInput.checked;
-
-  const themeAccent = themeAccentInput.value;
-  const themeBgLight = themeLightBgInput.value;
-  const themeBgDark = themeDarkBgInput.value;
-  const themeMode = themeModeSelect.value as "system" | "light" | "dark";
-  const themeFontSize = themeFontSizeSelect.value as "small" | "medium" | "large";
-  const themeFontFamily = themeFontFamilySelect.value;
-  const customFontFamily = customFontFamilyInput.value;
-  const customFontUrl = customFontUrlInput.value;
-  const newTabMode = newTabModeSelect.value as "dashboard" | "minimalist";
-  const newTabAutoFocusSearch = newTabSearchAutoFocusInput.checked;
-  const newTabEnabled = newTabEnabledInput.checked;
-  const use24HourClock = use24HourClockInput.checked;
-  const showSeconds = showSecondsInput.checked;
-  const newTabBottomGradient = newTabBottomGradientInput.checked;
+  // Build the settings object from all bindings
+  const updated: Partial<Settings> = {};
+  for (const binding of SETTING_BINDINGS) {
+    (updated as any)[binding.key] = getElementValue(binding);
+  }
+  updated.newTabCustomBackground = currentNewTabCustomBackground;
 
   try {
-    await saveSettings({
-      hibernationTimeout: timeoutValue,
-      exceptionsList,
-      exemptAudible,
-      exemptActiveOnlyFocused,
-      hibernateRegularTabs,
-      hibernatePinnedTabs,
-      persistPinnedTabs,
-      sidebarRootFolderId,
-      enableSidebar,
-      themeAccent,
-      themeBgLight,
-      themeBgDark,
-      sidebarSearchAutoFocus,
-      sidebarShowFavicons,
-      themeMode,
-      themeFontSize,
-      themeFontFamily,
-      customFontFamily,
-      customFontUrl,
-      newTabMode,
-      newTabAutoFocusSearch,
-      newTabEnabled,
-      use24HourClock,
-      showSeconds,
-      newTabBottomGradient,
-      newTabCustomBackground: currentNewTabCustomBackground,
-    });
+    await saveSettings(updated as Settings);
 
-    // Update originals to prevent unsaved changes state after save
-    originalTimeout = timeoutValue;
-    originalExceptions = [...exceptionsList];
-    originalExemptAudible = exemptAudible;
-    originalExemptActiveFocused = exemptActiveOnlyFocused;
-    originalHibernateRegular = hibernateRegularTabs;
-    originalHibernatePinned = hibernatePinnedTabs;
-    originalPersistPinned = persistPinnedTabs;
-    originalSidebarRootFolderId = sidebarRootFolderId;
-    originalEnableSidebar = enableSidebar;
-    originalSidebarSearchAutoFocus = sidebarSearchAutoFocus;
-    originalSidebarShowFavicons = sidebarShowFavicons;
-
-    originalThemeAccent = themeAccent;
-    originalThemeBgLight = themeBgLight;
-    originalThemeBgDark = themeBgDark;
-    originalThemeMode = themeMode;
-    originalThemeFontSize = themeFontSize;
-    originalThemeFontFamily = themeFontFamily;
-    originalCustomFontFamily = customFontFamily;
-    originalCustomFontUrl = customFontUrl;
-    originalNewTabMode = newTabMode;
-    originalNewTabAutoFocusSearch = newTabAutoFocusSearch;
-    originalNewTabEnabled = newTabEnabled;
-    originalUse24HourClock = use24HourClock;
-    originalShowSeconds = showSeconds;
-    originalNewTabBottomGradient = newTabBottomGradient;
+    // Refresh snapshot so dirty-check resets properly
+    savedSnapshot = { ...savedSnapshot, ...updated };
     originalNewTabCustomBackground = currentNewTabCustomBackground;
 
     checkIfChanged();
@@ -509,7 +394,6 @@ async function saveConfig() {
   }
 }
 
-// Restore default configurations
 async function restoreDefaults() {
   const confirmed = confirm(
     "Reset all settings to default values? This will overwrite your current configurations.",
@@ -526,7 +410,9 @@ async function restoreDefaults() {
   }
 }
 
-// Tab navigation handler
+// ---------------------------------------------------------------------------
+// Tab navigation
+// ---------------------------------------------------------------------------
 function setupTabs() {
   const navTabs = document.querySelectorAll(".nav-tab") as NodeListOf<HTMLButtonElement>;
   const tabPanes = document.querySelectorAll(".tab-pane") as NodeListOf<HTMLDivElement>;
@@ -534,29 +420,25 @@ function setupTabs() {
   navTabs.forEach((tab) => {
     tab.addEventListener("click", () => {
       const targetPaneId = `pane-${tab.getAttribute("data-pane")}`;
-
       navTabs.forEach((t) => t.classList.remove("active"));
       tabPanes.forEach((p) => p.classList.remove("active"));
-
       tab.classList.add("active");
       const targetPane = document.getElementById(targetPaneId);
-      if (targetPane) {
-        targetPane.classList.add("active");
-      }
+      if (targetPane) targetPane.classList.add("active");
     });
   });
 }
 
-// Attach preset swatch listeners
+// ---------------------------------------------------------------------------
+// Color preset swatches
+// ---------------------------------------------------------------------------
 function setupColorPresets() {
   const attachPresets = (presetsContainer: HTMLDivElement, inputElement: HTMLInputElement) => {
-    const swatches = presetsContainer.querySelectorAll(".preset-swatch");
-    swatches.forEach((swatch) => {
+    presetsContainer.querySelectorAll(".preset-swatch").forEach((swatch) => {
       swatch.addEventListener("click", () => {
         const color = swatch.getAttribute("data-color");
         if (color) {
           inputElement.value = color;
-          // Dispatch input event to trigger theme update preview
           inputElement.dispatchEvent(new Event("input"));
         }
       });
@@ -568,13 +450,11 @@ function setupColorPresets() {
   attachPresets(darkBgPresets, themeDarkBgInput);
 }
 
-/**
- * Retrieve current tab statistics and device physical memory load,
- * updating the dashboard elements dynamically.
- */
+// ---------------------------------------------------------------------------
+// Dashboard statistics
+// ---------------------------------------------------------------------------
 async function updateDashboardStats() {
   try {
-    // 1. Get tab counts
     if (typeof chrome !== "undefined" && chrome.tabs) {
       const tabs = await chrome.tabs.query({});
       const total = tabs.length;
@@ -585,24 +465,19 @@ async function updateDashboardStats() {
       if (statActiveTabs) statActiveTabs.textContent = active.toString();
       if (statHibernatedTabs) statHibernatedTabs.textContent = hibernated.toString();
 
-      // Estimated Memory Saved (150MB per hibernated tab)
       const savedMemoryMB = hibernated * 150;
       if (memorySavedValue) memorySavedValue.textContent = savedMemoryMB.toLocaleString();
 
       const savedPct = total > 0 ? Math.round((hibernated / total) * 100) : 0;
       if (memorySavedProgress) memorySavedProgress.style.width = `${savedPct}%`;
-      if (memorySavedPercentage) {
+      if (memorySavedPercentage)
         memorySavedPercentage.textContent = `${savedPct}% of total tabs suspended`;
-      }
     }
   } catch (error) {
     console.error("Error updating dashboard stats:", error);
   }
 }
 
-/**
- * Sweeps through all tabs to manually hibernate any inactive/non-exempt tabs immediately.
- */
 async function hibernateInactiveNow() {
   try {
     const settings = await getSettings();
@@ -617,14 +492,8 @@ async function hibernateInactiveNow() {
 
     for (const tab of tabs) {
       if (tab.id === undefined || tab.discarded) continue;
+      if (!tab.url || (!tab.url.startsWith("http://") && !tab.url.startsWith("https://"))) continue;
 
-      // Only manage HTTP/HTTPS
-      if (!tab.url || (!tab.url.startsWith("http://") && !tab.url.startsWith("https://"))) {
-        continue;
-      }
-
-      // Check exemptions:
-      // Active check
       if (tab.active) {
         if (settings.exemptActiveOnlyFocused) {
           if (tab.windowId === focusedWindowId) continue;
@@ -633,19 +502,11 @@ async function hibernateInactiveNow() {
         }
       }
 
-      // Regular / Pinned configuration check
       if (!tab.pinned && !settings.hibernateRegularTabs) continue;
       if (tab.pinned && !settings.hibernatePinnedTabs) continue;
-
-      // Audible check
       if (tab.audible && settings.exemptAudible) continue;
+      if (tab.url && isHostExempt(tab.url, settings.exceptionsList)) continue;
 
-      // Exceptions list whitelist check
-      if (tab.url && isHostExempt(tab.url, settings.exceptionsList)) {
-        continue;
-      }
-
-      // If we got here, discard it
       try {
         await chrome.tabs.discard(tab.id);
         discardCount++;
@@ -662,9 +523,6 @@ async function hibernateInactiveNow() {
   }
 }
 
-/**
- * Wakes up/reloads all currently hibernated tabs.
- */
 async function wakeAllTabs() {
   try {
     const tabs = await chrome.tabs.query({});
@@ -689,47 +547,37 @@ async function wakeAllTabs() {
   }
 }
 
-// Event Listeners
+// ---------------------------------------------------------------------------
+// Event wiring
+// ---------------------------------------------------------------------------
 document.addEventListener("DOMContentLoaded", () => {
   setupTabs();
   setupColorPresets();
   loadConfig();
 
-  // Initial dashboard load
   updateDashboardStats();
-
-  // Periodic statistics refresh
   setInterval(updateDashboardStats, 5000);
 
-  // Instant refresh when tabs are created, closed, or updated
   if (typeof chrome !== "undefined" && chrome.tabs) {
     chrome.tabs.onCreated.addListener(updateDashboardStats);
     chrome.tabs.onRemoved.addListener(updateDashboardStats);
     chrome.tabs.onUpdated.addListener(updateDashboardStats);
   }
 
-  // Quick Action triggers
-  if (btnHibernateNow) {
-    btnHibernateNow.addEventListener("click", hibernateInactiveNow);
-  }
-  if (btnWakeAll) {
-    btnWakeAll.addEventListener("click", wakeAllTabs);
-  }
+  if (btnHibernateNow) btnHibernateNow.addEventListener("click", hibernateInactiveNow);
+  if (btnWakeAll) btnWakeAll.addEventListener("click", wakeAllTabs);
 
-  // Test sidebar button
   if (testSidebarBtn) {
     testSidebarBtn.addEventListener("click", () => {
       chrome.sidePanel.open({ windowId: chrome.windows.WINDOW_ID_CURRENT }).catch(console.error);
     });
   }
 
-  // New Tab settings events
   if (bgUploadBtn) bgUploadBtn.addEventListener("click", () => bgUploadInput.click());
   if (bgUploadInput) {
     bgUploadInput.addEventListener("change", (e) => {
       const file = (e.target as HTMLInputElement).files?.[0];
       if (!file) return;
-
       const reader = new FileReader();
       reader.onload = (event) => {
         const base64 = event.target?.result as string;
@@ -754,43 +602,40 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 });
 
-timeoutInput.addEventListener("input", checkIfChanged);
+// All schema-bound form controls fire checkIfChanged on input/change.
+// Theme inputs additionally call previewTheme for live feedback.
+const themeInputIds = [
+  "theme-accent-input",
+  "theme-light-bg-input",
+  "theme-dark-bg-input",
+  "theme-mode-select",
+  "theme-font-size-select",
+  "theme-font-family-select",
+  "custom-font-family-input",
+  "custom-font-url-input",
+];
+
+for (const binding of SETTING_BINDINGS) {
+  if (!binding.elementId) continue;
+  const el = document.getElementById(binding.elementId);
+  if (!el) continue;
+  const isTheme = themeInputIds.includes(binding.elementId);
+  const eventName = binding.type === "checkbox" ? "change" : "input";
+  el.addEventListener(eventName, () => {
+    if (isTheme) {
+      previewTheme();
+    } else {
+      checkIfChanged();
+    }
+    // Handle conditional UI toggles
+    if (binding.key === "enableSidebar") toggleSidebarRootVisibility(enableSidebarInput.checked);
+    if (binding.key === "newTabMode") toggleMinimalistSettings();
+    if (binding.key === "themeFontFamily") toggleCustomFontSettings();
+  });
+}
+
+// The exceptionsList textarea also triggers checkIfChanged
 exceptionsInput.addEventListener("input", checkIfChanged);
-exemptAudibleInput.addEventListener("change", checkIfChanged);
-exemptActiveFocusedInput.addEventListener("change", checkIfChanged);
-hibernateRegularInput.addEventListener("change", checkIfChanged);
-hibernatePinnedInput.addEventListener("change", checkIfChanged);
-persistPinnedInput.addEventListener("change", checkIfChanged);
-sidebarRootSelect.addEventListener("change", checkIfChanged);
-sidebarSearchAutoFocusInput.addEventListener("change", checkIfChanged);
-sidebarShowFaviconsInput.addEventListener("change", checkIfChanged);
-newTabModeSelect.addEventListener("change", () => {
-  toggleMinimalistSettings();
-  checkIfChanged();
-});
-newTabSearchAutoFocusInput.addEventListener("change", checkIfChanged);
-newTabEnabledInput.addEventListener("change", checkIfChanged);
-use24HourClockInput.addEventListener("change", checkIfChanged);
-showSecondsInput.addEventListener("change", checkIfChanged);
-newTabBottomGradientInput.addEventListener("change", checkIfChanged);
-
-enableSidebarInput.addEventListener("change", () => {
-  toggleSidebarRootVisibility(enableSidebarInput.checked);
-  checkIfChanged();
-});
-
-// Theme pickers input/change events for live previewing
-themeAccentInput.addEventListener("input", previewTheme);
-themeLightBgInput.addEventListener("input", previewTheme);
-themeDarkBgInput.addEventListener("input", previewTheme);
-themeModeSelect.addEventListener("change", previewTheme);
-themeFontSizeSelect.addEventListener("change", previewTheme);
-themeFontFamilySelect.addEventListener("change", () => {
-  toggleCustomFontSettings();
-  previewTheme();
-});
-customFontFamilyInput.addEventListener("input", previewTheme);
-customFontUrlInput.addEventListener("input", previewTheme);
 
 saveBtn.addEventListener("click", saveConfig);
 restoreBtn.addEventListener("click", restoreDefaults);

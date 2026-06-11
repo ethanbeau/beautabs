@@ -79,42 +79,30 @@ export function applySharedTheme(settings: any) {
   });
 }
 
-/**
- * Shared bookmark search logic
- */
 export async function searchBookmarks(
   query: string,
   filter: "all" | "folders" | "bookmarks" | "recent",
   limit: number = 100,
 ): Promise<chrome.bookmarks.BookmarkTreeNode[]> {
   try {
-    let results: chrome.bookmarks.BookmarkTreeNode[] = [];
     if (filter === "recent") {
-      const recentItems = await chrome.bookmarks.getRecent(limit);
-      if (query) {
-        const qLower = query.toLowerCase();
-        results = recentItems.filter(
-          (item) =>
-            (item.title && item.title.toLowerCase().includes(qLower)) ||
-            (item.url && item.url.toLowerCase().includes(qLower)),
-        );
-      } else {
-        results = recentItems;
-      }
-    } else {
-      const searchResults = await chrome.bookmarks.search(query);
-      if (filter === "folders") {
-        results = searchResults.filter((item) => !item.url);
-      } else if (filter === "bookmarks") {
-        results = searchResults.filter((item) => !!item.url);
-      } else {
-        results = searchResults;
-      }
-      if (results.length > limit) {
-        results = results.slice(0, limit);
-      }
+      const recent = await chrome.bookmarks.getRecent(limit);
+      if (!query) return recent;
+      const q = query.toLowerCase();
+      return recent.filter(
+        (item) => item.title?.toLowerCase().includes(q) || item.url?.toLowerCase().includes(q),
+      );
     }
-    return results;
+
+    const searchResults = await chrome.bookmarks.search(query);
+    const filtered =
+      filter === "folders"
+        ? searchResults.filter((item) => !item.url)
+        : filter === "bookmarks"
+          ? searchResults.filter((item) => !!item.url)
+          : searchResults;
+
+    return filtered.slice(0, limit);
   } catch (error) {
     console.error("Shared search bookmarks failed:", error);
     return [];

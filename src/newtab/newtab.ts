@@ -335,6 +335,7 @@ async function init() {
   if (settings.newTabAutoFocusSearch === true) setTimeout(() => searchInput.focus(), 50);
   updateClock();
   setInterval(updateClock, 1000);
+  setupBookmarkListeners();
 }
 
 const debouncedPerformSearch = debounce(performSearch, 150);
@@ -511,6 +512,74 @@ function updateKeyboardSelection() {
     if (i === activeKeyboardIndex) el.scrollIntoView({ block: "nearest", behavior: "smooth" });
   });
 }
+
+function setupBookmarkListeners() {
+  const refreshCurrentView = () => {
+    const query = searchInput.value.trim();
+    if (query) {
+      performSearch();
+    } else {
+      renderFolder(currentFolderId, false);
+    }
+  };
+  // Debounce so bulk operations (import, mass-delete) don't trigger a
+  // separate expensive re-render for every individual bookmark change.
+  const debouncedRefresh = debounce(refreshCurrentView, 100);
+
+  chrome.bookmarks.onCreated.addListener(debouncedRefresh);
+  chrome.bookmarks.onRemoved.addListener(debouncedRefresh);
+  chrome.bookmarks.onChanged.addListener(debouncedRefresh);
+  chrome.bookmarks.onMoved.addListener(debouncedRefresh);
+  chrome.bookmarks.onChildrenReordered.addListener(debouncedRefresh);
+}
+
+chrome.storage.onChanged.addListener((changes, area) => {
+  if (area === "local") {
+    if (changes.beautabs_folder_customizations) {
+      folderCustomizations = changes.beautabs_folder_customizations.newValue || {};
+      renderFolder(currentFolderId);
+    }
+    if (changes.beautabs_settings) {
+      const settings = changes.beautabs_settings.newValue || {};
+      newTabMode = settings.newTabMode || "minimalist";
+      use24HourClock = settings.use24HourClock === true;
+      showSeconds = settings.showSeconds === true;
+      newtabContainer.classList.toggle("mode-minimalist", newTabMode === "minimalist");
+      newtabContainer.classList.toggle("mode-dashboard", newTabMode !== "minimalist");
+      if (settings.newTabCustomBackground) {
+        document.body.style.backgroundImage = `url(${settings.newTabCustomBackground})`;
+        document.body.style.backgroundSize = "cover";
+        document.body.style.backgroundPosition = "center";
+      } else {
+        document.body.style.backgroundImage = "";
+      }
+      document.body.classList.toggle("bottom-gradient", settings.newTabBottomGradient === true);
+      applySharedTheme(settings);
+      updateClock();
+
+      const newRootId = settings.sidebarRootFolderId || "0";
+      if (newRootId !== rootFolderId) {
+        rootFolderId = newRootId;
+        folderHistory.length = 0;
+        if (rootFolderId === "0") {
+          folderHistory.push({ id: "0", title: "Home" });
+          renderFolder("0");
+        } else {
+          chrome.bookmarks
+            .get(rootFolderId)
+            .then((nodes) => {
+              folderHistory.push({ id: rootFolderId, title: nodes?.[0]?.title || "Bookmarks" });
+              renderFolder(rootFolderId);
+            })
+            .catch(() => {
+              folderHistory.push({ id: rootFolderId, title: "Bookmarks" });
+              renderFolder(rootFolderId);
+            });
+        }
+      }
+    }
+  }
+});
 
 document.addEventListener("keydown", async (e) => {
   const items = bookmarksGrid.querySelectorAll(".grid-item") as NodeListOf<HTMLDivElement>;

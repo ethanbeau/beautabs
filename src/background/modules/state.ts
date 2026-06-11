@@ -85,11 +85,17 @@ let persistStateTimer: ReturnType<typeof setTimeout> | null = null;
 
 /**
  * Debounced persistence to session storage.
+ *
+ * MV3 service workers can be suspended at any time. Keeping the delay short
+ * (100 ms instead of 500 ms) minimises the window where an in-flight state
+ * change would be lost if the browser suspends the worker before the timer
+ * fires. Critical destructive operations (onRemoved) should call
+ * persistState() directly for extra safety.
  */
 export function debouncedPersistState() {
   if (persistStateTimer) clearTimeout(persistStateTimer);
   persistStateTimer = setTimeout(() => {
     persistState().catch((err) => console.error("Failed to persist state:", err));
     persistStateTimer = null;
-  }, 500);
+  }, 100);
 }

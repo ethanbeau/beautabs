@@ -54,6 +54,18 @@ function hexToHsl(hex: string): { h: number; s: number; l: number } {
   };
 }
 
+function toHslString(
+  color: { h: number; s: number; l: number },
+  lModifier = 0,
+  sModifier = 0,
+  alpha?: number,
+): string {
+  const h = color.h;
+  const s = Math.min(100, Math.max(0, color.s + sModifier));
+  const l = Math.min(100, Math.max(0, color.l + lModifier));
+  return alpha !== undefined ? `hsla(${h}, ${s}%, ${l}%, ${alpha})` : `hsl(${h}, ${s}%, ${l}%)`;
+}
+
 /**
  * Apply the dynamic theme colors to the document's root by injecting a style element.
  */
@@ -72,34 +84,32 @@ export function applyTheme(settings: ThemeSettings) {
   const darkHsl = hexToHsl(bgDark);
 
   // 1. Derive Light Mode Variables
-  const lightBgPrimary = `hsl(${lightHsl.h}, ${lightHsl.s}%, ${lightHsl.l}%)`;
-  const lightBgSecondary =
-    lightHsl.l > 95
-      ? "#ffffff"
-      : `hsl(${lightHsl.h}, ${lightHsl.s}%, ${Math.min(100, lightHsl.l + 3)}%)`;
-  const lightBgTertiary = `hsl(${lightHsl.h}, ${lightHsl.s}%, ${Math.max(0, lightHsl.l - 4)}%)`;
-  const lightBorder = `hsl(${lightHsl.h}, ${Math.max(0, lightHsl.s - 5)}%, ${Math.max(0, lightHsl.l - 10)}%)`;
+  const lightBgPrimary = toHslString(lightHsl);
+  const lightBgSecondary = lightHsl.l > 95 ? "#ffffff" : toHslString(lightHsl, 3);
+  const lightBgTertiary = toHslString(lightHsl, -4);
+  const lightBorder = toHslString(lightHsl, -10, -5);
   const lightTextPrimary = lightHsl.l > 50 ? "hsl(0, 0%, 15%)" : "hsl(0, 0%, 92%)";
   const lightTextSecondary = lightHsl.l > 50 ? "hsl(0, 0%, 45%)" : "hsl(0, 0%, 60%)";
 
   // 2. Derive Dark Mode Variables
-  const darkBgPrimary = `hsl(${darkHsl.h}, ${darkHsl.s}%, ${darkHsl.l}%)`;
-  const darkBgSecondary = `hsl(${darkHsl.h}, ${darkHsl.s}%, ${Math.min(100, darkHsl.l + 5)}%)`;
-  const darkBgTertiary = `hsl(${darkHsl.h}, ${darkHsl.s}%, ${Math.min(100, darkHsl.l + 9)}%)`;
-  const darkBorder = `hsl(${darkHsl.h}, ${Math.min(100, darkHsl.s + 2)}%, ${Math.min(100, darkHsl.l + 13)}%)`;
+  const darkBgPrimary = toHslString(darkHsl);
+  const darkBgSecondary = toHslString(darkHsl, 5);
+  const darkBgTertiary = toHslString(darkHsl, 9);
+  const darkBorder = toHslString(darkHsl, 13, 2);
   const darkTextPrimary = darkHsl.l < 50 ? "hsl(0, 0%, 92%)" : "hsl(0, 0%, 15%)";
   const darkTextSecondary = darkHsl.l < 50 ? "hsl(0, 0%, 60%)" : "hsl(0, 0%, 45%)";
 
   // 3. Derive Accent Behaviors
-  const accentHoverL =
-    accentHsl.l > 50 ? Math.max(0, accentHsl.l - 8) : Math.min(100, accentHsl.l + 8);
-  const accentHover = `hsl(${accentHsl.h}, ${accentHsl.s}%, ${accentHoverL}%)`;
-  const accentGlow = `hsla(${accentHsl.h}, ${accentHsl.s}%, ${accentHsl.l}%, 0.25)`;
+  const accentHover = toHslString(accentHsl, accentHsl.l > 50 ? -8 : 8);
+  const accentGlow = toHslString(accentHsl, 0, 0, 0.25);
 
   // 4. Derive Font Size Styles
-  let fontSizePx = "16px";
-  if (fontSize === "small") fontSizePx = "14px";
-  if (fontSize === "large") fontSizePx = "18px";
+  const fontSizes: Record<string, string> = {
+    small: "14px",
+    medium: "16px",
+    large: "18px",
+  };
+  const fontSizePx = fontSizes[fontSize] || "16px";
 
   // Map font families to full font stacks
   const fontStacks: Record<string, string> = {

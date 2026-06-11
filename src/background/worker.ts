@@ -177,9 +177,19 @@ async function initializeAllTabs() {
   }
 }
 
+let initPromise: Promise<void> | null = null;
+
+function ensureInitialized(): Promise<void> {
+  if (!initPromise) {
+    initPromise = initializeAllTabs();
+  }
+  return initPromise;
+}
+
 // Event Listeners
 
-chrome.storage.onChanged.addListener((changes, area) => {
+chrome.storage.onChanged.addListener(async (changes, area) => {
+  await ensureInitialized();
   if (area === "local" && changes.beautabs_settings) {
     cachedSettings = changes.beautabs_settings.newValue;
     updateSettings(cachedSettings);
@@ -187,7 +197,8 @@ chrome.storage.onChanged.addListener((changes, area) => {
   }
 });
 
-chrome.windows.onFocusChanged.addListener((windowId) => {
+chrome.windows.onFocusChanged.addListener(async (windowId) => {
+  await ensureInitialized();
   const previousWindowId = lastFocusedWindowId;
   setLastFocusedWindowId(windowId);
   if (cachedSettings.exemptActiveOnlyFocused) {
@@ -206,7 +217,8 @@ chrome.windows.onFocusChanged.addListener((windowId) => {
   }
 });
 
-chrome.tabs.onActivated.addListener((activeInfo) => {
+chrome.tabs.onActivated.addListener(async (activeInfo) => {
+  await ensureInitialized();
   logWorkerTrace("onActivated", activeInfo);
   handleTabActivated(activeInfo);
 
@@ -253,7 +265,8 @@ chrome.commands.onCommand.addListener((command) => {
   }
 });
 
-chrome.tabs.onCreated.addListener((tab) => {
+chrome.tabs.onCreated.addListener(async (tab) => {
+  await ensureInitialized();
   logWorkerTrace("onCreated", {
     id: tab.id,
     windowId: tab.windowId,
@@ -266,7 +279,8 @@ chrome.tabs.onCreated.addListener((tab) => {
   });
   handleTabCreated(tab);
 });
-chrome.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {
+chrome.tabs.onUpdated.addListener(async (tabId, changeInfo, tab) => {
+  await ensureInitialized();
   logWorkerTrace("onUpdated", {
     tabId,
     windowId: tab.windowId,
@@ -279,13 +293,18 @@ chrome.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {
   });
   handleTabUpdated(tabId, changeInfo, tab);
 });
-chrome.tabs.onRemoved.addListener((tabId, removeInfo) => {
+chrome.tabs.onRemoved.addListener(async (tabId, removeInfo) => {
+  await ensureInitialized();
   logWorkerTrace("onRemoved", { tabId, ...removeInfo });
-  handleTabRemoved(tabId, removeInfo);
+  await handleTabRemoved(tabId, removeInfo);
 });
-chrome.alarms.onAlarm.addListener(handleAlarm);
+chrome.alarms.onAlarm.addListener(async (alarm) => {
+  await ensureInitialized();
+  await handleAlarm(alarm);
+});
 
-chrome.tabs.onAttached.addListener((tabId, attachInfo) => {
+chrome.tabs.onAttached.addListener(async (tabId, attachInfo) => {
+  await ensureInitialized();
   if (!windowTabsMap.has(attachInfo.newWindowId))
     windowTabsMap.set(attachInfo.newWindowId, new Set());
   windowTabsMap.get(attachInfo.newWindowId)!.add(tabId);
@@ -294,7 +313,8 @@ chrome.tabs.onAttached.addListener((tabId, attachInfo) => {
   debouncedPersistState();
 });
 
-chrome.tabs.onDetached.addListener((tabId, detachInfo) => {
+chrome.tabs.onDetached.addListener(async (tabId, detachInfo) => {
+  await ensureInitialized();
   const tabsInWindow = windowTabsMap.get(detachInfo.oldWindowId);
   if (tabsInWindow) {
     tabsInWindow.delete(tabId);
@@ -303,11 +323,13 @@ chrome.tabs.onDetached.addListener((tabId, detachInfo) => {
   debouncedPersistState();
 });
 
-chrome.tabs.onMoved.addListener((tabId, moveInfo) =>
-  handlePinnedTabMove(tabId, moveInfo.toIndex, cachedSettings),
-);
+chrome.tabs.onMoved.addListener(async (tabId, moveInfo) => {
+  await ensureInitialized();
+  handlePinnedTabMove(tabId, moveInfo.toIndex, cachedSettings);
+});
 
 chrome.tabs.onReplaced.addListener(async (addedTabId, removedTabId) => {
+  await ensureInitialized();
   logWorkerTrace("onReplaced", { addedTabId, removedTabId });
   for (const tabs of windowTabsMap.values()) {
     if (tabs.has(removedTabId)) {
@@ -333,23 +355,26 @@ chrome.tabs.onReplaced.addListener(async (addedTabId, removedTabId) => {
 chrome.windows.onCreated.addListener(async () => {
   try {
     const windows = await chrome.windows.getAll();
-    if (windows.length === 1) await initializeAllTabs();
+    if (windows.length === 1) await ensureInitialized();
   } catch {}
 });
 
 chrome.windows.onRemoved.addListener(async () => {
   try {
     const windows = await chrome.windows.getAll();
-    if (windows.length === 0) setInitialized(false);
+    if (windows.length === 0) {
+      setInitialized(false);
+      initPromise = null;
+    }
   } catch {}
 });
 
 async function startExtension() {
   try {
     const windows = await chrome.windows.getAll();
-    if (windows.length > 0) await initializeAllTabs();
+    if (windows.length > 0) await ensureInitialized();
   } catch {
-    await initializeAllTabs();
+    await ensureInitialized();
   }
 }
 

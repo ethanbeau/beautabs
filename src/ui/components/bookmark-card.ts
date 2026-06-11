@@ -36,7 +36,11 @@ export function createBookmarkCard(options: BookmarkCardOptions): HTMLElement {
     card.className = "list-item";
     if (isFolder) card.classList.add("folder");
     (card as HTMLAnchorElement).href = item.url || "#";
-    if (item.url) (card as HTMLAnchorElement).target = "_blank";
+    if (item.url) {
+      (card as HTMLAnchorElement).target = "_blank";
+      // Prevents the opened page from accessing window.opener (reverse tab-nabbing).
+      (card as HTMLAnchorElement).rel = "noopener noreferrer";
+    }
   }
 
   card.dataset.id = item.id;

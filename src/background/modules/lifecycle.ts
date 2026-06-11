@@ -4,6 +4,7 @@ import {
   removeActivePinnedTab,
   DEFAULT_SETTINGS,
   type Settings,
+  type TabState,
 } from "../../storage";
 import { normalizeUrl } from "../../utils";
 import {
@@ -35,28 +36,32 @@ export function updateSettings(settings: Settings) {
 }
 
 export async function handleTabCreated(tab: chrome.tabs.Tab) {
-  if (tab.id !== undefined && tab.windowId !== undefined) {
-    if (!windowTabsMap.has(tab.windowId)) windowTabsMap.set(tab.windowId, new Set());
-    windowTabsMap.get(tab.windowId)!.add(tab.id);
-    tabStateCache.set(tab.id, {
-      pinned: tab.pinned || false,
-      discarded: tab.discarded || false,
-      active: tab.active || false,
-      windowId: tab.windowId,
-    });
-    handleNewTabRedirect(tab.id, cachedSettings, tab.url, tab.pendingUrl);
-
-    const url = tab.url || tab.pendingUrl;
-    console.log("beautabs: handleTabCreated", { id: tab.id, pinned: tab.pinned, url });
-    if (tab.pinned && url && (url.startsWith("http://") || url.startsWith("https://"))) {
-      if (cachedSettings.persistPinnedTabs) {
-        console.log("beautabs: saving active pinned tab on creation", { id: tab.id, url });
-        await saveActivePinnedTab(tab.id, url, tab.index);
-      }
-    }
-
-    debouncedPersistState();
+  if (tab.id === undefined || tab.windowId === undefined) {
+    return;
   }
+
+  if (!windowTabsMap.has(tab.windowId)) {
+    windowTabsMap.set(tab.windowId, new Set());
+  }
+  windowTabsMap.get(tab.windowId)!.add(tab.id);
+  tabStateCache.set(tab.id, {
+    pinned: tab.pinned || false,
+    discarded: tab.discarded || false,
+    active: tab.active || false,
+    windowId: tab.windowId,
+  });
+  handleNewTabRedirect(tab.id, cachedSettings, tab.url, tab.pendingUrl);
+
+  const url = tab.url || tab.pendingUrl;
+  console.log("beautabs: handleTabCreated", { id: tab.id, pinned: tab.pinned, url });
+  if (tab.pinned && url && (url.startsWith("http://") || url.startsWith("https://"))) {
+    if (cachedSettings.persistPinnedTabs) {
+      console.log("beautabs: saving active pinned tab on creation", { id: tab.id, url });
+      await saveActivePinnedTab(tab.id, url, tab.index);
+    }
+  }
+
+  debouncedPersistState();
 }
 
 export async function handleTabUpdated(
@@ -108,7 +113,7 @@ export async function handleTabUpdated(
               );
               await removeActivePinnedTab(tabId);
             }
-          } catch (err) {
+          } catch {
             console.log(
               "beautabs: tab no longer exists (closed), keeping baseline for recreation",
               { tabId },
@@ -161,16 +166,9 @@ function isTrackedAsHibernated(tabId: number) {
 
 function getRemainingTrackedTabs(windowId: number, removedTabId: number) {
   const tabsInWindow = windowTabsMap.get(windowId);
-  if (!tabsInWindow)
-    return [] as Array<{
-      tabId: number;
-      state: typeof tabStateCache extends Map<number, infer T> ? T : never;
-    }>;
+  if (!tabsInWindow) return [];
 
-  const remainingTabs: Array<{
-    tabId: number;
-    state: { pinned: boolean; discarded: boolean; active: boolean; windowId: number };
-  }> = [];
+  const remainingTabs: Array<{ tabId: number; state: TabState }> = [];
   for (const id of tabsInWindow) {
     if (id === removedTabId) continue;
     const state = tabStateCache.get(id);
@@ -180,24 +178,14 @@ function getRemainingTrackedTabs(windowId: number, removedTabId: number) {
   return remainingTabs;
 }
 
-function onlyDormantPinnedTabsRemain(
-  remainingTabs: Array<{
-    tabId: number;
-    state: { pinned: boolean; discarded: boolean; active: boolean; windowId: number };
-  }>,
-) {
+function onlyDormantPinnedTabsRemain(remainingTabs: Array<{ tabId: number; state: TabState }>) {
   return (
     remainingTabs.length > 0 &&
     remainingTabs.every(({ tabId, state }) => state.pinned && isTrackedAsHibernated(tabId))
   );
 }
 
-function onlyPinnedTabsRemain(
-  remainingTabs: Array<{
-    tabId: number;
-    state: { pinned: boolean; discarded: boolean; active: boolean; windowId: number };
-  }>,
-) {
+function onlyPinnedTabsRemain(remainingTabs: Array<{ tabId: number; state: TabState }>) {
   return remainingTabs.length > 0 && remainingTabs.every(({ state }) => state.pinned);
 }
 
@@ -340,6 +328,44 @@ function finalizePinnedRecreation(oldId: number, newId: number, url: string, ind
   pendingRecreationDiscards.set(newId, url);
   removeActivePinnedTab(oldId).catch(console.error);
   saveActivePinnedTab(newId, url, index).catch(console.error);
+}
+
+async function redirectFocusIfNeeded(
+  actualRemainingTabs: chrome.tabs.Tab[],
+  removedState?: TabState,
+) {
+  if (actualRemainingTabs.length === 0) return;
+
+  const activeTab = actualRemainingTabs.find((tab) => tab.active);
+  const awakePinnedTab = actualRemainingTabs.find(
+    (tab) => tab.pinned && tab.id !== undefined && !isTrackedAsHibernated(tab.id),
+  );
+  const awakeTab =
+    awakePinnedTab ||
+    actualRemainingTabs.find((tab) => tab.id !== undefined && !isTrackedAsHibernated(tab.id));
+
+  if (
+    activeTab &&
+    activeTab.id !== undefined &&
+    isTrackedAsHibernated(activeTab.id) &&
+    awakeTab?.id !== undefined
+  ) {
+    await chrome.tabs.update(awakeTab.id, { active: true }).catch(() => {});
+    chrome.tabs.discard(activeTab.id).catch(() => {});
+  } else if (
+    removedState?.active &&
+    removedState?.pinned &&
+    activeTab &&
+    !activeTab.pinned &&
+    awakePinnedTab?.id !== undefined
+  ) {
+    await chrome.tabs.update(awakePinnedTab.id, { active: true }).catch(() => {});
+  } else if (!activeTab) {
+    const firstId = actualRemainingTabs[0].id;
+    if (firstId !== undefined) {
+      await chrome.tabs.update(firstId, { active: true }).catch(() => {});
+    }
+  }
 }
 
 export async function handleTabRemoved(tabId: number, removeInfo: chrome.tabs.TabRemoveInfo) {
@@ -489,35 +515,7 @@ export async function handleTabRemoved(tabId: number, removeInfo: chrome.tabs.Ta
       if (baselineEntry && cachedSettings.persistPinnedTabs && actualRemainingTabs.length > 0) {
         await clearAlarmPromise;
         await recreatePinnedTab(windowId, baselineEntry.url, baselineEntry.index, tabId);
-
-        const activeTab = actualRemainingTabs.find((tab) => tab.active);
-        const awakePinnedTab = actualRemainingTabs.find(
-          (tab) => tab.pinned && tab.id !== undefined && !isTrackedAsHibernated(tab.id),
-        );
-        const awakeTab =
-          awakePinnedTab ||
-          actualRemainingTabs.find((tab) => tab.id !== undefined && !isTrackedAsHibernated(tab.id));
-
-        if (
-          activeTab &&
-          activeTab.id !== undefined &&
-          isTrackedAsHibernated(activeTab.id) &&
-          awakeTab?.id !== undefined
-        ) {
-          await chrome.tabs.update(awakeTab.id, { active: true }).catch(() => {});
-          chrome.tabs.discard(activeTab.id).catch(() => {});
-        } else if (
-          removedState?.active &&
-          removedState?.pinned &&
-          activeTab &&
-          !activeTab.pinned &&
-          awakePinnedTab?.id !== undefined
-        ) {
-          await chrome.tabs.update(awakePinnedTab.id, { active: true }).catch(() => {});
-        } else if (!actualRemainingTabs.some((tab) => tab.active)) {
-          const firstId = actualRemainingTabs[0].id;
-          if (firstId !== undefined) chrome.tabs.update(firstId, { active: true }).catch(() => {});
-        }
+        await redirectFocusIfNeeded(actualRemainingTabs, removedState);
         return;
       }
     }
@@ -529,31 +527,7 @@ export async function handleTabRemoved(tabId: number, removeInfo: chrome.tabs.Ta
         chrome.windows.remove(windowId).catch(() => {});
       } else {
         const actualRemainingTabs = await chrome.tabs.query({ windowId });
-        const activeTab = actualRemainingTabs.find((tab) => tab.active);
-        const awakePinnedTab = actualRemainingTabs.find(
-          (tab) => tab.pinned && tab.id !== undefined && !isTrackedAsHibernated(tab.id),
-        );
-        const awakeTab =
-          awakePinnedTab ||
-          actualRemainingTabs.find((tab) => tab.id !== undefined && !isTrackedAsHibernated(tab.id));
-
-        if (
-          activeTab &&
-          activeTab.id !== undefined &&
-          isTrackedAsHibernated(activeTab.id) &&
-          awakeTab?.id !== undefined
-        ) {
-          chrome.tabs.update(awakeTab.id, { active: true }).catch(() => {});
-          chrome.tabs.discard(activeTab.id).catch(() => {});
-        } else if (
-          removedState?.active &&
-          removedState?.pinned &&
-          activeTab &&
-          !activeTab.pinned &&
-          awakePinnedTab?.id !== undefined
-        ) {
-          chrome.tabs.update(awakePinnedTab.id, { active: true }).catch(() => {});
-        }
+        await redirectFocusIfNeeded(actualRemainingTabs, removedState);
       }
     }
   } catch (error) {

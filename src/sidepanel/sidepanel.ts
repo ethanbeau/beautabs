@@ -683,4 +683,28 @@ addItemForm.addEventListener("submit", async (e) => {
 
 const port = chrome.runtime.connect({ name: "sidepanel" });
 port.onMessage.addListener((msg) => msg.action === "close_sidebar" && window.close());
-document.addEventListener("DOMContentLoaded", initializeSidebar);
+
+function setupBookmarkListeners() {
+  const refreshCurrentView = () => {
+    const query = searchInput.value.trim();
+    if (query) {
+      performSearch();
+    } else {
+      renderFolder(currentFolderId, false);
+    }
+  };
+  // Debounce so bulk operations (import, mass-delete) don't trigger a
+  // separate expensive re-render for every individual bookmark change.
+  const debouncedRefresh = debounce(refreshCurrentView, 100);
+
+  chrome.bookmarks.onCreated.addListener(debouncedRefresh);
+  chrome.bookmarks.onRemoved.addListener(debouncedRefresh);
+  chrome.bookmarks.onChanged.addListener(debouncedRefresh);
+  chrome.bookmarks.onMoved.addListener(debouncedRefresh);
+  chrome.bookmarks.onChildrenReordered.addListener(debouncedRefresh);
+}
+
+document.addEventListener("DOMContentLoaded", () => {
+  initializeSidebar();
+  setupBookmarkListeners();
+});

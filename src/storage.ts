@@ -380,3 +380,32 @@ export function invalidateCache(): void {
   cachedPinnedTabs = null;
   cachedFolderCustomizations = null;
 }
+
+// Synchronize in-memory caches across extension contexts (service worker,
+// options page, sidepanel, newtab) whenever chrome.storage.local changes.
+// Without this, a write in one context leaves every other context's cache
+// stale until it restarts or explicitly calls invalidateCache().
+if (typeof chrome !== "undefined" && chrome.storage?.onChanged) {
+  chrome.storage.onChanged.addListener((changes, areaName) => {
+    if (areaName !== "local") return;
+    if (changes[STORAGE_KEYS.SETTINGS]) {
+      cachedSettings = changes[STORAGE_KEYS.SETTINGS].newValue ?? null;
+    }
+    if (changes[STORAGE_KEYS.ACTIVE_PINNED_TABS]) {
+      const raw = changes[STORAGE_KEYS.ACTIVE_PINNED_TABS].newValue;
+      if (raw == null) {
+        cachedPinnedTabs = null;
+      } else {
+        const entries: Record<string, PinnedTabEntry> = {};
+        for (const [key, value] of Object.entries(raw)) {
+          entries[key] =
+            typeof value === "string" ? { url: value, index: 0 } : (value as PinnedTabEntry);
+        }
+        cachedPinnedTabs = entries;
+      }
+    }
+    if (changes[STORAGE_KEYS.FOLDER_CUSTOMIZATIONS]) {
+      cachedFolderCustomizations = changes[STORAGE_KEYS.FOLDER_CUSTOMIZATIONS].newValue ?? null;
+    }
+  });
+}
