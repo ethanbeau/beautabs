@@ -556,8 +556,11 @@ describe("Lifecycle tab removal", () => {
     ignoreActiveOnCreate = true;
     deferCreateCallbacks = true;
 
-    await handleTabRemoved(34, { windowId: 1, isWindowClosing: false });
+    // recreatePinnedTab now properly awaits its callback; flush the deferred
+    // setTimeout before awaiting handleTabRemoved so the Promise can resolve.
+    const removePromise = handleTabRemoved(34, { windowId: 1, isWindowClosing: false });
     await vi.runOnlyPendingTimersAsync();
+    await removePromise;
 
     expect(mockChrome.tabs.create).toHaveBeenNthCalledWith(1, { windowId: 1, active: true });
     expect(mockChrome.tabs.update).toHaveBeenCalledWith(expect.any(Number), { active: true });

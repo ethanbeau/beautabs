@@ -4,7 +4,7 @@ import {
   removeActivePinnedTab,
   type Settings,
 } from "../../storage";
-import { normalizeUrl } from "../../utils";
+import { normalizeUrl, isWebUrl } from "../../utils";
 import { isBrowserStartup } from "./state";
 
 /**
@@ -40,10 +40,7 @@ export async function handlePinnedTabReplace(
 
     const addedTab = await chrome.tabs.get(addedTabId);
     const addedUrl = addedTab.url || addedTab.pendingUrl;
-    const isPinnedWebTab =
-      addedTab.pinned &&
-      !!addedUrl &&
-      (addedUrl.startsWith("http://") || addedUrl.startsWith("https://"));
+    const isPinnedWebTab = addedTab.pinned && !!addedUrl && isWebUrl(addedUrl);
 
     if (!isPinnedWebTab || normalizeUrl(addedUrl) !== normalizeUrl(baselineEntry.url)) {
       return;
@@ -51,7 +48,7 @@ export async function handlePinnedTabReplace(
 
     await removeActivePinnedTab(removedTabId);
     await saveActivePinnedTab(addedTabId, baselineEntry.url, addedTab.index);
-    console.log(`beautabs: Migrated pinned tab baseline from ${removedTabId} to ${addedTabId}`);
+    console.debug(`beautabs: Migrated pinned tab baseline from ${removedTabId} to ${addedTabId}`);
   } catch (err) {
     console.error("Error migrating pinned tab on replace:", err);
   }

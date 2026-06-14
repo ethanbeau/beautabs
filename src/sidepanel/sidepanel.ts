@@ -623,9 +623,16 @@ chrome.storage.onChanged.addListener(async (changes, area) => {
         return;
       }
       applySharedTheme(s);
-      sidebarShowFavicons = s.sidebarShowFavicons !== false;
-      if (s.sidebarRootFolderId !== rootFolderId) initializeSidebar();
-      else renderFolder(currentFolderId);
+      const newShowFavicons = s.sidebarShowFavicons !== false;
+      const faviconChanged = newShowFavicons !== sidebarShowFavicons;
+      sidebarShowFavicons = newShowFavicons;
+      if (s.sidebarRootFolderId !== rootFolderId) {
+        initializeSidebar();
+      } else if (faviconChanged) {
+        // Only re-render if a setting that affects bookmark display actually changed;
+        // theme changes are applied above via CSS vars and need no DOM rebuild.
+        renderFolder(currentFolderId);
+      }
     }
   }
 });

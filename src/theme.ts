@@ -60,10 +60,11 @@ function toHslString(
   sModifier = 0,
   alpha?: number,
 ): string {
-  const h = color.h;
   const s = Math.min(100, Math.max(0, color.s + sModifier));
   const l = Math.min(100, Math.max(0, color.l + lModifier));
-  return alpha !== undefined ? `hsla(${h}, ${s}%, ${l}%, ${alpha})` : `hsl(${h}, ${s}%, ${l}%)`;
+  return alpha !== undefined
+    ? `hsla(${color.h}, ${s}%, ${l}%, ${alpha})`
+    : `hsl(${color.h}, ${s}%, ${l}%)`;
 }
 
 /**

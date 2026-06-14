@@ -1,6 +1,6 @@
 import { getSettings, saveSettings, DEFAULT_SETTINGS, type Settings } from "../storage";
 import { applyTheme } from "../theme";
-import { isHostExempt, cn } from "../utils";
+import { cn } from "../utils";
 
 // ---------------------------------------------------------------------------
 // Schema-driven form binding
@@ -480,42 +480,8 @@ async function updateDashboardStats() {
 
 async function hibernateInactiveNow() {
   try {
-    const settings = await getSettings();
-    const tabs = await chrome.tabs.query({});
-    let discardCount = 0;
-
-    let focusedWindowId: number | undefined;
-    try {
-      const lastFocused = await chrome.windows.getLastFocused();
-      focusedWindowId = lastFocused.id;
-    } catch {}
-
-    for (const tab of tabs) {
-      if (tab.id === undefined || tab.discarded) continue;
-      if (!tab.url || (!tab.url.startsWith("http://") && !tab.url.startsWith("https://"))) continue;
-
-      if (tab.active) {
-        if (settings.exemptActiveOnlyFocused) {
-          if (tab.windowId === focusedWindowId) continue;
-        } else {
-          continue;
-        }
-      }
-
-      if (!tab.pinned && !settings.hibernateRegularTabs) continue;
-      if (tab.pinned && !settings.hibernatePinnedTabs) continue;
-      if (tab.audible && settings.exemptAudible) continue;
-      if (tab.url && isHostExempt(tab.url, settings.exceptionsList)) continue;
-
-      try {
-        await chrome.tabs.discard(tab.id);
-        discardCount++;
-      } catch (err) {
-        console.error(`Error discarding tab ${tab.id}:`, err);
-      }
-    }
-
-    showStatus(`Successfully hibernated ${discardCount} inactive tabs.`, "success");
+    const response = await chrome.runtime.sendMessage({ action: "hibernate_all_now" });
+    showStatus(`Successfully hibernated ${response?.count ?? 0} inactive tabs.`, "success");
     await updateDashboardStats();
   } catch (error) {
     console.error("Error in hibernateInactiveNow:", error);

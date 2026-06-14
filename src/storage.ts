@@ -153,6 +153,10 @@ export interface PinnedTabEntry {
   index: number;
 }
 
+function normalizePinnedEntry(value: unknown): PinnedTabEntry {
+  return typeof value === "string" ? { url: value, index: 0 } : (value as PinnedTabEntry);
+}
+
 /**
  * Internal unqueued version of getActivePinnedTabs
  */
@@ -167,7 +171,7 @@ async function _getActivePinnedTabs(): Promise<Record<string, PinnedTabEntry>> {
   const entries: Record<string, PinnedTabEntry> = {};
 
   for (const [key, value] of Object.entries(raw)) {
-    entries[key] = typeof value === "string" ? { url: value, index: 0 } : (value as PinnedTabEntry);
+    entries[key] = normalizePinnedEntry(value);
   }
 
   cachedPinnedTabs = entries;
@@ -398,8 +402,7 @@ if (typeof chrome !== "undefined" && chrome.storage?.onChanged) {
       } else {
         const entries: Record<string, PinnedTabEntry> = {};
         for (const [key, value] of Object.entries(raw)) {
-          entries[key] =
-            typeof value === "string" ? { url: value, index: 0 } : (value as PinnedTabEntry);
+          entries[key] = normalizePinnedEntry(value);
         }
         cachedPinnedTabs = entries;
       }

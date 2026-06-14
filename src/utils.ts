@@ -1,3 +1,4 @@
+const CACHE_MAX_SIZE = 500;
 const normalizationCache = new Map<string, string>();
 
 /**
@@ -8,16 +9,23 @@ export function cn(...classes: (string | undefined | null | false)[]): string {
 }
 
 /**
- * Helper to normalize URLs for duplicate comparison (ignores trailing slashes)
+ * Returns true for http:// and https:// URLs — the only schemes we manage.
+ */
+export function isWebUrl(url: string): boolean {
+  return url.startsWith("http://") || url.startsWith("https://");
+}
+
+/**
+ * Normalize a URL for duplicate comparison (ignores trailing slashes).
+ * The cache is capped to prevent unbounded growth in long-running contexts.
  */
 export function normalizeUrl(urlStr: string): string {
   const cached = normalizationCache.get(urlStr);
-  if (cached !== undefined) {
-    return cached;
-  }
+  if (cached !== undefined) return cached;
   try {
     const url = new URL(urlStr);
     const normalized = url.origin + url.pathname.replace(/\/$/, "");
+    if (normalizationCache.size >= CACHE_MAX_SIZE) normalizationCache.clear();
     normalizationCache.set(urlStr, normalized);
     return normalized;
   } catch {
@@ -32,7 +40,6 @@ export function isHostExempt(url: string, exceptionsList: string[]): boolean {
   try {
     const urlObj = new URL(url);
     const host = urlObj.hostname.toLowerCase();
-
     return exceptionsList.some((domain) => {
       const cleanDomain = domain.trim().toLowerCase();
       if (!cleanDomain) return false;

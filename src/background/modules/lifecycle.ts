@@ -2,22 +2,22 @@ import {
   getActivePinnedTabs,
   saveActivePinnedTab,
   removeActivePinnedTab,
-  DEFAULT_SETTINGS,
   type Settings,
   type TabState,
 } from "../../storage";
-import { normalizeUrl } from "../../utils";
+import { normalizeUrl, isWebUrl } from "../../utils";
 import {
   windowTabsMap,
   tabStateCache,
   pendingRecreationDiscards,
   debouncedPersistState,
+  cachedSettings,
+  setCachedSettings,
 } from "./state";
-import { updateTabAlarm, setCachedSettings, isTabExempt } from "./hibernation";
+import { updateTabAlarm, isTabExempt } from "./hibernation";
 import { getAlarmName, getTabIdFromAlarmName } from "./utils";
 import { handleNewTabRedirect } from "./navigation";
 
-let cachedSettings: Settings = DEFAULT_SETTINGS;
 const pendingActivationUpdates = new Map<number, ReturnType<typeof setTimeout>>();
 const justUndiscardedTabs = new Set<number>();
 
@@ -26,12 +26,10 @@ function logLifecycleTrace(event: string, details: Record<string, unknown>) {
 }
 
 export async function initializeLifecycle(settings: Settings) {
-  cachedSettings = settings;
   setCachedSettings(settings);
 }
 
 export function updateSettings(settings: Settings) {
-  cachedSettings = settings;
   setCachedSettings(settings);
 }
 
@@ -53,10 +51,10 @@ export async function handleTabCreated(tab: chrome.tabs.Tab) {
   handleNewTabRedirect(tab.id, cachedSettings, tab.url, tab.pendingUrl);
 
   const url = tab.url || tab.pendingUrl;
-  console.log("beautabs: handleTabCreated", { id: tab.id, pinned: tab.pinned, url });
-  if (tab.pinned && url && (url.startsWith("http://") || url.startsWith("https://"))) {
+  console.debug("beautabs: handleTabCreated", { id: tab.id, pinned: tab.pinned, url });
+  if (tab.pinned && url && isWebUrl(url)) {
     if (cachedSettings.persistPinnedTabs) {
-      console.log("beautabs: saving active pinned tab on creation", { id: tab.id, url });
+      console.debug("beautabs: saving active pinned tab on creation", { id: tab.id, url });
       await saveActivePinnedTab(tab.id, url, tab.index);
     }
   }
@@ -90,31 +88,31 @@ export async function handleTabUpdated(
 
     if (changeInfo.pinned !== undefined || changeInfo.url !== undefined) {
       const url = tab.url || tab.pendingUrl;
-      console.log("beautabs: handleTabUpdated pinned/url change", {
+      console.debug("beautabs: handleTabUpdated pinned/url change", {
         tabId,
         pinned: tab.pinned,
         url,
         changeInfo,
       });
-      if (tab.pinned && url && (url.startsWith("http://") || url.startsWith("https://"))) {
+      if (tab.pinned && url && isWebUrl(url)) {
         if (cachedSettings.persistPinnedTabs) {
-          console.log("beautabs: saving active pinned tab on update", { tabId, url });
+          console.debug("beautabs: saving active pinned tab on update", { tabId, url });
           await saveActivePinnedTab(tabId, url, tab.index);
         }
       } else if (changeInfo.pinned === false) {
-        console.log("beautabs: unpin detected, checking if tab still exists", { tabId });
+        console.debug("beautabs: unpin detected, checking if tab still exists", { tabId });
         setTimeout(async () => {
           try {
             const currentTab = await chrome.tabs.get(tabId);
             if (currentTab && !currentTab.pinned) {
-              console.log(
+              console.debug(
                 "beautabs: tab still exists and is unpinned, removing from active pinned",
                 { tabId },
               );
               await removeActivePinnedTab(tabId);
             }
           } catch {
-            console.log(
+            console.debug(
               "beautabs: tab no longer exists (closed), keeping baseline for recreation",
               { tabId },
             );
@@ -189,17 +187,10 @@ function onlyPinnedTabsRemain(remainingTabs: Array<{ tabId: number; state: TabSt
   return remainingTabs.length > 0 && remainingTabs.every(({ state }) => state.pinned);
 }
 
-async function getSettledRemainingTabs(windowId: number, expectOnlyPinnedTabs: boolean) {
-  let actualRemainingTabs = await chrome.tabs.query({ windowId });
-  let onlyPinnedTabsRemainInWindow =
+async function getSettledRemainingTabs(windowId: number) {
+  const actualRemainingTabs = await chrome.tabs.query({ windowId });
+  const onlyPinnedTabsRemainInWindow =
     actualRemainingTabs.length > 0 && actualRemainingTabs.every((tab) => tab.pinned);
-
-  if (!onlyPinnedTabsRemainInWindow && expectOnlyPinnedTabs) {
-    actualRemainingTabs = await chrome.tabs.query({ windowId });
-    onlyPinnedTabsRemainInWindow =
-      actualRemainingTabs.length > 0 && actualRemainingTabs.every((tab) => tab.pinned);
-  }
-
   return { actualRemainingTabs, onlyPinnedTabsRemainInWindow };
 }
 
@@ -298,30 +289,25 @@ async function recreatePinnedTab(
   url: string,
   index: number,
   originalTabId: number,
-) {
-  chrome.tabs.create(
-    {
-      url,
-      pinned: true,
-      active: false,
-      windowId,
-      index,
-    },
-    (newTab) => {
+): Promise<void> {
+  return new Promise<void>((resolve) => {
+    chrome.tabs.create({ url, pinned: true, active: false, windowId, index }, (newTab) => {
       if (chrome.runtime.lastError) {
-        chrome.tabs.create({ url, pinned: true, active: false, index }, (retryTab) => {
+        // Retry with windowId in case the first attempt failed for a transient reason
+        chrome.tabs.create({ url, pinned: true, active: false, windowId, index }, (retryTab) => {
           if (retryTab?.id) {
             finalizePinnedRecreation(originalTabId, retryTab.id, url, retryTab.index);
           }
+          resolve();
         });
         return;
       }
-
       if (newTab?.id) {
         finalizePinnedRecreation(originalTabId, newTab.id, url, newTab.index);
       }
-    },
-  );
+      resolve();
+    });
+  });
 }
 
 function finalizePinnedRecreation(oldId: number, newId: number, url: string, index: number) {
@@ -390,10 +376,10 @@ export async function handleTabRemoved(tabId: number, removeInfo: chrome.tabs.Ta
       : Promise.resolve({} as Awaited<ReturnType<typeof getActivePinnedTabs>>);
     const remainingTabsPromise =
       !removeInfo.isWindowClosing && !shouldFastTrackReplacement
-        ? getSettledRemainingTabs(windowId, hadOnlyTrackedPinnedTabsRemaining)
+        ? getSettledRemainingTabs(windowId)
         : null;
 
-    console.log("beautabs: handleTabRemoved called", {
+    console.debug("beautabs: handleTabRemoved called", {
       tabId,
       removeInfo,
       removedState,
@@ -412,20 +398,20 @@ export async function handleTabRemoved(tabId: number, removeInfo: chrome.tabs.Ta
     debouncedPersistState();
 
     if (shouldFastTrackReplacement) {
-      console.log("beautabs: entering fast path");
+      console.debug("beautabs: entering fast path");
       const replacementTab = await chrome.tabs.create({ windowId, active: true });
       await ensureReplacementTabActive(windowId, replacementTab);
 
       const activePinned = await activePinnedPromise;
-      console.log("beautabs: fast path activePinned", activePinned);
+      console.debug("beautabs: fast path activePinned", activePinned);
       const trackedDormantPinnedUrls = getTrackedDormantPinnedUrls(
         trackedDormantPinnedTabIds,
         activePinned,
       );
       const baselineEntry = activePinned[tabId.toString()];
-      console.log("beautabs: fast path baselineEntry", baselineEntry);
+      console.debug("beautabs: fast path baselineEntry", baselineEntry);
       if (baselineEntry) {
-        console.log("beautabs: recreating pinned tab", baselineEntry);
+        console.debug("beautabs: recreating pinned tab", baselineEntry);
         await recreatePinnedTab(windowId, baselineEntry.url, baselineEntry.index, tabId);
         await ensureReplacementTabActive(windowId, replacementTab);
       }
@@ -447,14 +433,17 @@ export async function handleTabRemoved(tabId: number, removeInfo: chrome.tabs.Ta
     }
 
     const activePinned = await activePinnedPromise;
-    console.log("beautabs: slow path activePinned", activePinned);
+    console.debug("beautabs: slow path activePinned", activePinned);
     const trackedDormantPinnedUrls = getTrackedDormantPinnedUrls(
       trackedDormantPinnedTabIds,
       activePinned,
     );
     const baselineEntry = activePinned[tabId.toString()];
     const removedPinnedTab = removedState?.pinned || Boolean(baselineEntry);
-    console.log("beautabs: slow path removedPinnedTab check", { removedPinnedTab, baselineEntry });
+    console.debug("beautabs: slow path removedPinnedTab check", {
+      removedPinnedTab,
+      baselineEntry,
+    });
 
     logLifecycleTrace("tab-removed", {
       tabId,
@@ -469,7 +458,7 @@ export async function handleTabRemoved(tabId: number, removeInfo: chrome.tabs.Ta
     if (!removeInfo.isWindowClosing && removedPinnedTab) {
       const { actualRemainingTabs, onlyPinnedTabsRemainInWindow } = remainingTabsPromise
         ? await remainingTabsPromise
-        : await getSettledRemainingTabs(windowId, hadOnlyTrackedPinnedTabsRemaining);
+        : await getSettledRemainingTabs(windowId);
 
       const onlyDormantPinnedTabsRemainInWindow =
         onlyPinnedTabsRemainInWindow &&

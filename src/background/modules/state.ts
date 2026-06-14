@@ -5,7 +5,9 @@ import {
   saveSessionWindowTabsMap,
   getSessionPendingRecreation,
   saveSessionPendingRecreation,
+  DEFAULT_SETTINGS,
   type TabState,
+  type Settings,
 } from "../../storage";
 
 // Service worker state (backed by session storage)
@@ -98,4 +100,10 @@ export function debouncedPersistState() {
     persistState().catch((err) => console.error("Failed to persist state:", err));
     persistStateTimer = null;
   }, 100);
+}
+
+export let cachedSettings: Settings = DEFAULT_SETTINGS;
+
+export function setCachedSettings(settings: Settings) {
+  cachedSettings = settings;
 }

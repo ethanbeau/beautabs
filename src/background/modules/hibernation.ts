@@ -1,13 +1,7 @@
-import { type Settings, DEFAULT_SETTINGS } from "../../storage";
+import { type Settings } from "../../storage";
 import { getAlarmName } from "./utils";
-import { isHostExempt } from "../../utils";
-import { lastFocusedWindowId } from "./state";
-
-let cachedSettings: Settings = DEFAULT_SETTINGS;
-
-export function setCachedSettings(settings: Settings) {
-  cachedSettings = settings;
-}
+import { isHostExempt, isWebUrl } from "../../utils";
+import { lastFocusedWindowId, cachedSettings } from "./state";
 
 /**
  * Determine if a tab is exempt from hibernation based on user configurations.
@@ -19,7 +13,7 @@ export async function isTabExempt(
   if (tab.id === undefined) return true;
 
   // Only manage tabs with valid HTTP/HTTPS URLs.
-  if (!tab.url || (!tab.url.startsWith("http://") && !tab.url.startsWith("https://"))) {
+  if (!tab.url || !isWebUrl(tab.url)) {
     return true;
   }
 
@@ -39,7 +33,8 @@ export async function isTabExempt(
           windowIdOverride ?? lastFocusedWindowId ?? (await chrome.windows.getLastFocused()).id;
         return tab.windowId === focusedId;
       } catch {
-        return false;
+        // Conservative: treat active tab as exempt when focus state cannot be determined
+        return true;
       }
     }
     return true;
