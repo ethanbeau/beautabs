@@ -222,10 +222,6 @@ function displayItems(items: chrome.bookmarks.BookmarkTreeNode[], isSearchResult
       searchQuery: searchInput.value.trim(),
       variant: "grid",
       onContextMenu: (e, item) => showContextMenu(e, item),
-      onNavigate: (item) => {
-        folderHistory.push({ id: item.id, title: item.title });
-        renderFolder(item.id);
-      },
     });
 
     fragment.appendChild(card);

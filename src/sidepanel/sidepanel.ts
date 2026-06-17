@@ -188,10 +188,6 @@ function displayItems(items: chrome.bookmarks.BookmarkTreeNode[], isSearchResult
       showFavicons: sidebarShowFavicons,
       onContextMenu: (e, item) => showContextMenu(e, item),
       onDelete: (item) => deleteBookmark(item),
-      onNavigate: (item) => {
-        folderHistory.push({ id: item.id, title: item.title });
-        renderFolder(item.id);
-      },
     });
 
     fragment.appendChild(card);
@@ -374,16 +370,25 @@ bookmarksList.addEventListener("click", async (e) => {
   const listItem = target.closest(".list-item") as HTMLAnchorElement;
 
   if (listItem && listItem.dataset.id) {
+    const isFolder = listItem.classList.contains("folder");
+    const isNormalClick = !e.ctrlKey && !e.metaKey && e.button !== 1;
+
+    // Prevent default synchronously to avoid double-opening or navigation to "#"
+    if (isFolder || isNormalClick) {
+      e.preventDefault();
+    }
+
     const nodes = await chrome.bookmarks.get(listItem.dataset.id);
     const item = nodes[0];
     if (!item) return;
-    if (!item.url) {
-      e.preventDefault();
+
+    if (item.url) {
+      if (isNormalClick) {
+        chrome.tabs.create({ url: item.url });
+      }
+    } else {
       folderHistory.push({ id: item.id, title: item.title || "Folder" });
       renderFolder(item.id, searchInput.value.trim().length > 0);
-    } else if (!e.ctrlKey && !e.metaKey && e.button !== 1) {
-      e.preventDefault();
-      chrome.tabs.create({ url: item.url });
     }
   }
 });
