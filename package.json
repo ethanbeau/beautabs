@@ -9,7 +9,8 @@
     "test": "vitest run",
     "lint": "oxlint src",
     "format": "oxfmt --write src",
-    "prepare": "husky"
+    "prepare": "husky",
+    "zip": "pnpm build && zip -r beautabs.zip dist"
   },
   "devDependencies": {
     "@crxjs/vite-plugin": "2.4.0",
@@ -20,5 +21,6 @@
     "typescript": "^5.4.5",
     "vite": "^8.0.16",
     "vitest": "^1.6.0"
-  }
+  },
+  "packageManager": "pnpm@9.3.0+sha512.ee7b93e0c2bd11409c6424f92b866f31d3ea1bef5fbe47d3c7500cdc3c9668833d2e55681ad66df5b640c61fa9dc25d546efa54d76d7f8bf54b13614ac293631"
 }
