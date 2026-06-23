@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "beautabs",
   "version": "1.0.0",
-  "description": "Organize your workspace intelligently. Manage memory with smart tab hibernation, preserve workspace layouts, access bookmarks instantly, and customize your new tab experience.",
+  "description": "Intelligently manage memory with tab hibernation, protect pinned workspaces, and customize your new tab experience.",
   "permissions": ["tabs", "storage", "alarms", "sidePanel", "bookmarks", "favicon"],
   "icons": {
     "16": "icons/icon-16.png",
